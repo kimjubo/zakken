@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "lb": {
+      ".read": true,
+      "$i": {
+        ".write": "$i.matches(/^[0-9]$/) && newData.exists() && (!data.exists() || newData.child('s').val() > data.child('s').val() || (newData.child('s').val() === data.child('s').val() && newData.child('t').val() > data.child('t').val()))",
+        ".validate": "newData.hasChildren(['n', 'b', 's', 't'])",
+        "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
+        "b": { ".validate": "newData.isString() && newData.val().matches(/^(cup|can|duck|spoon|cube|dcell|tissue|tape)$/)" },
+        "s": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100" },
+        "t": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
