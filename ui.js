@@ -28,8 +28,8 @@ function draw() {
   const L = kind === 'body' ? BODIES : LIMBS, m = kind === 'body' ? 1 : 2;
   $('grid').innerHTML = L.map(p => { const w = weigh({ ...B, [kind]: p.id }), over = w - LIMIT; return `<button data-p="${p.id}" aria-pressed="${B[kind] === p.id}" aria-disabled="${over > 0}"><img alt="" src="${thumbs[p.id]}"><b>${p.name}</b><i>${over > 0 ? `${over}g 초과` : `${p.g}g${m > 1 ? ' ×2' : ''}`}</i></button>`; }).join('');
   drawTip();
-  $('g').textContent = s.W + 'g'; $('gs').textContent = `/ 400g, ${LIMIT - s.W}g 남음`; const bg = [[BY[B.body].g, '#1b45bd'], [BY[B.arm].g * 2, '#ff4b2b'], [BY[B.leg].g * 2, '#ffc21a'], [TAPE_G, '#14161f']]; $('bar').innerHTML = bg.map(([w, c]) => `<i style="width:${w / 4}%;background:${c}"></i>`).join('');
-  const st = [['이동 속도', (s.speed - 3) / 4.6], ['맷집', s.hp / 150], ['펀치 힘', s.armPow / 2.1], ['펀치 빠르기', .78 / s.armSlow], ['킥 힘', s.legPow / 2.1], ['킥 빠르기', .78 / s.legSlow], ['점프 높이', s.jumpH / 4.6], ['팔다리 한계', (BY[B.arm].hp + BY[B.leg].hp) / 330]]; $('stats').innerHTML = st.map(([t, v]) => `<span>${t}</span><u><i style="width:${clamp(v * 100, 5, 100)}%"></i></u>`).join('');
+  $('g').textContent = s.W + 'g'; $('gs').textContent = `/ ${LIMIT}g, ${LIMIT - s.W}g 남음`; const bg = [[BY[B.body].g, '#1b45bd'], [BY[B.arm].g * 2, '#ff4b2b'], [BY[B.leg].g * 2, '#ffc21a'], [TAPE_G, '#14161f']]; $('bar').innerHTML = bg.map(([w, c]) => `<i style="width:${w / LIMIT * 100}%;background:${c}"></i>`).join('');
+  const st = [['이동 속도', (s.speed - 3) / 4.6], ['맷집', s.hp / 150], ['펀치 힘', s.armPow / 2.1], ['펀치 빠르기', .78 / s.armSlow], ['킥 힘', s.legPow / 2.1], ['킥 빠르기', .78 / s.legSlow], ['점프 높이', s.jumpH / 4.6], ['팔다리 한계', (BY[B.arm].hp + BY[B.leg].hp) / 350]]; $('stats').innerHTML = st.map(([t, v]) => `<span>${t}</span><u><i style="width:${clamp(v * 100, 5, 100)}%"></i></u>`).join('');
   $('stages').innerHTML = STAGE_IDS.map(i => `<button data-s="${i}" aria-pressed="${cfg.stage === i}"><img alt="" src="${thumbs[i]}"><span><b>${STAGES[i].name}</b>${STAGES[i].note}</span></button>`).join('');
 }
 const show = () => G.bench(builds()[slot], slot), locked = () => slot === 1 && hostNet();
@@ -44,7 +44,7 @@ $('slots').onclick = e => { const b = e.target.closest('button'); if (b) { slot 
 $('kinds').onclick = e => { const b = e.target.closest('button'); if (b) { kind = b.dataset.k; SFX.init(); SFX.ui(); draw(); } };
 $('grid').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; SFX.init(); const id = b.dataset.p; if (locked()) { SFX.no(); tip = { kind, id, text: '이 파이터는 친구가 직접 조립합니다.' }; return drawTip(); }
-  const nb = { ...cfg.builds[slot], [kind]: id }; if (weigh(nb) > LIMIT) { SFX.no(); tip = { kind, id, text: `${josa(BY[id].name, '을', '를')} 달면 ${weigh(nb)}g! 400g을 넘으니 다른 부위를 먼저 가볍게 바꾸세요.` }; return drawTip(); }
+  const nb = { ...cfg.builds[slot], [kind]: id }; if (weigh(nb) > LIMIT) { SFX.no(); tip = { kind, id, text: `${josa(BY[id].name, '을', '를')} 달면 ${weigh(nb)}g! ${LIMIT}g을 넘으니 다른 부위를 먼저 가볍게 바꾸세요.` }; return drawTip(); }
   cfg.builds[slot] = nb; tip = { kind, id }; Net.setBuild(nb); SFX.grab(); show(); draw();
 };
 $('stages').onclick = e => { const b = e.target.closest('button'); if (b) { cfg.stage = b.dataset.s; Net.select(cfg.stage); SFX.init(); SFX.ui(); draw(); } };

@@ -7,7 +7,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
-const LIMIT = 400;   // 총중량 한도
+const LIMIT = 800;   // 총중량 한도
 const TAPE_G = 8;    // 관절 테이프 4곳 x 2g
 
 // src: 'ref' 자료로 확인한 무게, 'est' 치수와 비슷한 제품으로 계산한 무게
@@ -21,15 +21,16 @@ const BODIES = [
   { id: 'tissue', name: '휴지곽',   g: 150, src: 'est', hp: 142, hard: .55, soft: 1,   mat: 'paper',  desc: '100장 남은 휴지곽. 푹신하게 충격을 먹는다.' },
   { id: 'tape',   name: '박스테이프', g: 205, src: 'est', hp: 146, hard: 1.05, soft: .3, mat: 'plastic', desc: '80m 새 롤. 가장 튼튼하고 가장 굼뜨다.' },
 ];
+// len 길이(닿는 거리), th 굵기. 물건마다 크기가 다르다
 const LIMBS = [
-  { id: 'straw',  name: '빨대 묶음',  g: 5,  src: 'ref', len: 1.5,  hp: 36,  hard: .5,  mat: 'plastic', desc: '빨대 10개. 제일 빠르지만 금방 꺾인다.' },
-  { id: 'pencil', name: '연필',       g: 6,  src: 'ref', len: 1.55, hp: 42,  hard: .85, mat: 'wood',  sharp: 1.14, desc: '끝이 뾰족해 가벼운 것치고 아프다. 부러지기 쉽다.' },
-  { id: 'chop',   name: '나무젓가락', g: 8,  src: 'ref', len: 1.75, hp: 46,  hard: .75, mat: 'wood',  desc: '가장 길다. 멀리서 콕콕 찌른다.' },
-  { id: 'clip',   name: '클립 사슬',  g: 12, src: 'ref', len: 1.5,  hp: 58,  hard: .8,  mat: 'metal', loose: .55, desc: '클립 12개. 채찍처럼 늦게 따라와 휘감긴다.' },
-  { id: 'spring', name: '스프링',     g: 18, src: 'est', len: 1.25, hp: 100, hard: .8,  mat: 'metal', stretch: 1.5, loose: .4, desc: '때릴 때 1.5배로 늘어난다. 점프도 높다.' },
-  { id: 'binder', name: '왕집게',     g: 28, src: 'est', len: 1.2,  hp: 88,  hard: 1.1, sharp: 1.1, mat: 'metal', desc: '짧지만 단단하게 물어뜯는다.' },
-  { id: 'aa',     name: 'AA 건전지 2개', g: 46, src: 'ref', len: 1.3, hp: 112, hard: 1.2, mat: 'metal', desc: '묵직한 한 방. 휘두르고 나면 빈틈이 있다.' },
-  { id: 'bolt',   name: '쇠 볼트',    g: 80, src: 'ref', len: 1.25, hp: 165, hard: 1.5, mat: 'metal', desc: 'M12×80. 느리지만 맞으면 날아간다.' },
+  { id: 'straw',  name: '빨대 묶음',  g: 5,  src: 'ref', len: 1.6, th: 1,  hp: 42,  hard: .55,  mat: 'plastic', sharp: 1.14, desc: '빨대 10개. 제일 빠르지만 금방 꺾인다.' },
+  { id: 'pencil', name: '몽당연필',   g: 4,  src: 'est', len: 1.3, th: 1.15, hp: 54,  hard: .9, mat: 'wood',  sharp: 1.36, desc: '짧고 통통하다. 바짝 붙어 뾰족한 끝으로 찌른다.' },
+  { id: 'chop',   name: '나무젓가락', g: 8,  src: 'ref', len: 2.15, th: .85, hp: 46,  hard: .75, mat: 'wood',  desc: '가장 길고 가늘다. 멀리서 콕콕 찌른다.' },
+  { id: 'clip',   name: '왕클립 사슬', g: 24, src: 'est', len: 1.85, th: 1.35, hp: 66,  hard: .85,  mat: 'metal', loose: .55, desc: '큰 클립 12개. 긴 채찍처럼 늦게 따라와 휘감긴다.' },
+  { id: 'spring', name: '굵은 스프링', g: 60, src: 'est', len: 1.35, th: 1.5, hp: 95, hard: .8,  mat: 'metal', sharp: .8, stretch: 1.4, loose: .4, desc: '때릴 때 1.4배로 늘어난다. 점프도 높다.' },
+  { id: 'binder', name: '왕집게',     g: 45, src: 'est', len: 1.15, th: 1.5, hp: 110,  hard: 1.2, sharp: 1.46, mat: 'metal', desc: '가장 짧고 옆으로 넓다. 붙으면 무섭게 물어뜯는다.' },
+  { id: 'aa',     name: 'AA 건전지 2개', g: 46, src: 'ref', len: 1.45, th: 1.1, sharp: 1.08, hp: 118, hard: 1.2, mat: 'metal', desc: '중간 크기의 묵직한 한 방.' },
+  { id: 'bolt',   name: '대형 볼트',  g: 180, src: 'est', len: 1.7, th: 1.6, hp: 175, hard: 1.5, mat: 'metal', desc: 'M16×100. 길고 굵은 쇳덩이. 느리지만 맞으면 날아간다.' },
 ];
 const BY = {}; [...BODIES, ...LIMBS].forEach(p => BY[p.id] = p);
 const weigh = b => BY[b.body].g + 2 * BY[b.arm].g + 2 * BY[b.leg].g + TAPE_G;
@@ -40,14 +41,14 @@ function randomBuild() {
 const AIR = 1.6;     // 점프에서 착지까지 걸리는 시간(초). 높이는 부품마다 다르다
 function statsOf(b) {
   const W = weigh(b), k = W / LIMIT, a = BY[b.arm], l = BY[b.leg];
-  const pow = p => (.76 + 1.22 * Math.sqrt(p.g / 80)) * (p.sharp || 1);
-  const slow = p => .66 + .95 * Math.pow(p.g / 80, .6);
+  const pow = p => (.8 + 1.08 * Math.pow(p.g / 180, .42)) * (p.sharp || 1);
+  const slow = p => .66 + .95 * Math.pow(p.g / 180, .5);
   return {
     W, speed: lerp(7.8, 3.5, Math.pow(k, .75)), accel: lerp(16, 6.5, k),
     // 몸이 무거우면 낮게, 다리가 단단하면 높게 뛴다 (스프링은 덤)
     jumpH: clamp((1.35 + 2.55 * (1 - k)) * (.68 + .46 * l.hard) * (b.leg === 'spring' ? 1.22 : 1), 1.25, 4.6),
     armPow: pow(a), legPow: pow(l), armSlow: slow(a) * (1 + .15 * k), legSlow: slow(l) * (1 + .15 * k),
-    light: clamp(Math.pow(170 / W, .42), .7, 1.5),  // 1보다 크면 잘 날아감
+    light: clamp(Math.pow(230 / W, .42), .62, 1.5),  // 1보다 크면 잘 날아감
     hp: BY[b.body].hp,
   };
 }
@@ -209,7 +210,7 @@ function buildLimb(id) {
     for (let i = 0; i < 9; i++) { const r = mesh(new T.TorusGeometry(.108, .018, 5, 16), s, 0, -H * (i + .5) / 9, 0); r.rotation.x = 1.45; up.add(r); }
     lo.add(mesh(cyl(.115, .115, H * .8, 16), s, 0, -H * .4, 0), mesh(cyl(.25, .25, .2, 6), s, 0, -H * .86, 0));
   }
-  return { up, lo, L };
+  const th = BY[id].th; up.scale.set(th, 1, th); lo.scale.set(th, 1, th); return { up, lo, L, th };
 }
 
 // ---------- 스테이지 잡동사니 ---------- long: 손잡이에서 끝까지

@@ -28,7 +28,7 @@ function rigidGround(o, floor, e, mu) {
 class Prop {
   constructor(game, kind, pos, limb) {
     const d = kind ? JUNK[kind] : limb.def, S = kind && d.big ? 2 : 1; this.big = S > 1; this.game = game; this.kind = kind; this.uid = Prop.n = (Prop.n || 0) + 1; this.name = d.name; this.g = d.g; this.mat = d.mat; this.hp = kind ? d.hp : 5; this.h = kind ? V(...d.h).multiplyScalar(S) : V(.15, limb.L / 2, .15); this.ball = d.ball; this.obj = new T.Group();
-    if (kind) { const f = new T.Group(); d.make(f); f.scale.setScalar(S); this.obj.add(f); } else { const f = new T.Group(); f.rotation.x = Math.PI; limb.up.position.set(0, limb.L / 2, 0); limb.up.quaternion.identity(); limb.up.scale.set(1, 1, 1); limb.lo.position.set(0, 0, 0); limb.lo.quaternion.set(0, 0, limb.k1 * .4, 1).normalize(); limb.lo.scale.set(1, 1, 1); f.add(limb.up, limb.lo); this.obj.add(f); }
+    if (kind) { const f = new T.Group(); d.make(f); f.scale.setScalar(S); this.obj.add(f); } else { const f = new T.Group(); f.rotation.x = Math.PI; limb.up.position.set(0, limb.L / 2, 0); limb.up.quaternion.identity(); limb.up.scale.set(limb.th, 1, limb.th); limb.lo.position.set(0, 0, 0); limb.lo.quaternion.set(0, 0, limb.k1 * .4, 1).normalize(); limb.lo.scale.set(limb.th, 1, limb.th); f.add(limb.up, limb.lo); this.obj.add(f); }
     game.world.add(this.obj); this.pos = pos.clone(); this.vel = V(); this.q = new T.Quaternion().setFromEuler(new T.Euler(rnd(6), rnd(6), rnd(6))); this.w = V(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)); this.hot = 0; this.age = 0;
   }
   step(dt) {
@@ -69,10 +69,10 @@ class Fighter {
     this.jumpG = 8 * this.s.jumpH / (AIR * AIR); this.ht = { punch: 0, kick: 0 }; this.pos = V(pos.x, 0, pos.z); this.vel = V(); this.q = new T.Quaternion().setFromAxisAngle(UP, yaw); this.w = V(); this.max = this.hp = this.s.hp; this.ghost = this.hp;
     Object.assign(this, { state: 'free', t: 0, grounded: true, phase: rnd(6), chain: 0, chainT: 0, inv: 0, stun: 0, buf: {}, air: 0, airHits: 0, combo: 0, comboT: 0, crush: 0, guard: false, blink: rnd(2, 5) });
     this.limbs = [0, 1, 2, 3].map(i => {
-      const leg = i > 1, def = BY[leg ? build.leg : build.arm], side = i % 2 ? -1 : 1, L = buildLimb(def.id), l = { i, leg, side, def, up: L.up, lo: L.lo, L: L.L, hp: def.hp, max: def.hp, st: 0, p: V(), v: V(), m: V(), sock: V(), k1: rnd(-1, 1), k2: rnd(-1, 1) };
+      const leg = i > 1, def = BY[leg ? build.leg : build.arm], side = i % 2 ? -1 : 1, L = buildLimb(def.id), l = { i, leg, side, def, up: L.up, lo: L.lo, L: L.L, th: L.th, hp: def.hp, max: def.hp, st: 0, p: V(), v: V(), m: V(), sock: V(), k1: rnd(-1, 1), k2: rnd(-1, 1) };
       l.base = V(side * (leg ? b.hip[0] : b.sh[0]), leg ? b.hip[1] : b.sh[1], 0); const tape = M(this.color, .6); l.j1 = mesh(new T.IcosahedronGeometry(.15, 1), tape); l.j2 = mesh(new T.IcosahedronGeometry(def.g > 20 ? .15 : .125, 1), M('#f3ead0', .9, 0, null, { flatShading: true }));
       if (leg) { l.end = new T.Group(); const s = mesh(new T.SphereGeometry(.2, 16, 10), tape); s.scale.set(.85, .62, 1.35); s.position.set(0, .02, .09); l.end.add(s, mesh(box(.33, .06, .52), M('#fff', .8), 0, -.1, .09)); } else l.end = mesh(new T.IcosahedronGeometry(.19, 1), M(this.color, .75, 0, null, { flatShading: true }));
-      game.world.add(l.up, l.lo, l.j1, l.j2, l.end); return l;
+      const z = lerp(1, L.th, .55); for (const o of [l.j1, l.j2, l.end]) o.scale.setScalar(z); game.world.add(l.up, l.lo, l.j1, l.j2, l.end); return l;
     });
     this.legL = BY[build.leg].len; this.pos.y = this.standY() + Math.max(0, game.floor(pos.x, pos.z)); this.limbs.forEach(l => { this.sock(l); l.p.copy(l.sock).add(_a.set(0, -l.L * .8, .2)); });
     this.ring = new T.Mesh(new T.RingGeometry(.62, .78, 32), new T.MeshBasicMaterial({ color: this.color, transparent: true, opacity: .85, depthWrite: false })); this.ring.rotation.x = -Math.PI / 2; game.world.add(this.ring); const glow = () => { const s = new T.Sprite(new T.SpriteMaterial({ map: game.fx.glow, color: this.color, transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); s.renderOrder = 8; s.visible = false; game.world.add(s); return s; }; this.aura = glow(); this.aura2 = glow(); this.pose(0);
@@ -94,7 +94,7 @@ class Fighter {
     if (this.hold) return this.start(this.chain++ % 3 === 2 || !this.grounded ? 'slam' : 'swing', this.limbs[this.holdArm]); const A = this.arms(); if (!A.length) return this.start('head', null); const l = A[this.chain % A.length];
     if (!this.grounded) return this.start('smash', l); return this.start(['jab', 'cross', 'upper'][this.chain++ % 3], l);
   }
-  kick() { const L = this.legs(); if (!L.length) return this.start('head', null); const l = L[this.chain % L.length]; if (!this.grounded) return this.start('drop', l); const run = this.vel.dot(this.fwd(_a)) > this.s.speed * .82; const n = this.chain >= 2 || run ? 'round' : 'front'; this.chain = n === 'round' ? 0 : this.chain + 2; return this.start(n, l); }
+  kick() { if (!this.grounded) { if (this.airKick) return; this.airKick = true; } const L = this.legs(); if (!L.length) return this.start('head', null); const l = L[this.chain % L.length]; if (!this.grounded) return this.start('drop', l); const run = this.vel.dot(this.fwd(_a)) > this.s.speed * .82; const n = this.chain >= 2 || run ? 'round' : 'front'; this.chain = n === 'round' ? 0 : this.chain + 2; return this.start(n, l); }
   grab() {
     const g = this.game; if (this.hold) { const p = this.hold, d = this.fwd(V()), foe = g.nearest(this, 14); if (foe) d.copy(foe.pos).sub(p.pos).setY(0).normalize(); this.drop(); p.vel.copy(d).multiplyScalar((17 - 5 * Math.min(1, p.g / 90)) / (1 + Math.max(0, p.g - 90) / (this.s.W + 700))).setY(p.big ? 4.5 : 2.6); if (p.big) { const m = p.g / (p.g + this.s.W); this.vel.addScaledVector(d, -7 * m); } p.w.set(rnd(-9, 9), rnd(-9, 9), 14); p.owner = this; p.hot = 1.2; SFX.swing(1.2); const l = this.arms()[0]; if (l) l.v.addScaledVector(d, 16); return; }
     const A = this.arms(); if (!A.length) return g.isLocal(this) && g.toast('팔이 없어서 못 잡아요', this); let best = null, bd = 2.1; for (const p of g.props) if (!p.holder && !p.dead && p.hot <= 0) { const d = _a.copy(p.pos).sub(this.pos).setY(0).length() - (p.big ? .7 : 0); if (d < bd && Math.abs(p.pos.y - this.pos.y) < 2.6) { bd = d; best = p; } }
@@ -102,6 +102,7 @@ class Fighter {
   }
   chargeAt(o) { if (this.chg.k === 'kick') { const l = this.legs()[0]; return o.copy(l ? l.p : this.pos); } const l = this.hold ? this.limbs[this.holdArm] : this.arms()[0]; return o.copy(l ? l.p : this.pos); }
   release() {
+    if (this.chg.k === 'kick' && !this.grounded) { if (this.airKick) { this.state = 'free'; return; } this.airKick = true; }
     const { k, t } = this.chg, u = clamp((t - .17) / (FULL - .17), 0, 1), mul = lerp(1, POWER, u); this.state = 'free'; const air = !this.grounded;
     if (k === 'punch') { if (this.hold) this.start('swing', this.limbs[this.holdArm]); else { const A = this.arms(); A.length ? this.start(air ? 'smash' : 'cross', A[0]) : this.start('head', null); } } else { const L = this.legs(); L.length ? this.start(air ? 'drop' : 'round', L[0]) : this.start('head', null); }
     const a = this.atk; a.mul = mul; a.kb *= 1 + .6 * u; a.up += 5.5 * u; a.lunge *= 1 + .7 * u; a.T[0] *= .7; if (u > .6) { a.big = 1; a.word = k === 'punch' ? '콰앙' : '빠각'; } this.chain = 0; SFX.swing(1.3);
@@ -117,6 +118,7 @@ class Fighter {
       else if (this.ht[k] > 0) { this.ht[k] = 0; if (this.state === 'charge' && this.chg.k === k) this.release(); else if (this.state !== 'hurt' && this.state !== 'tumble') this.buf[k] = .2; }
     }
     if (this.state === 'charge') { const c = this.chg; c.t += dt; if (Math.random() < dt * (18 + 30 * Math.min(1, c.t / FULL))) g.fx.gather(this, c.t >= FULL ? '#ffffff' : pick([this.color, '#ffd23c'])); if (!c.full && c.t >= FULL) { c.full = true; SFX.full(); g.fx.burst(this.chargeAt(V()), 1.5); } else if (!c.full && Math.floor(c.t * 9) !== Math.floor((c.t - dt) * 9)) SFX.charge(c.t / FULL); if (c.t > 3.2) { this.ht[c.k] = 0; this.release(); } }
+    if (this.grounded) this.airKick = false;
     const fl = g.floor(this.pos.x, this.pos.z), rigid = this.state === 'tumble' || this.state === 'ko';
     if (rigid) {
       this.vel.y -= G_BODY * dt; this.pos.addScaledVector(this.vel, dt); spin(this.q, this.w, dt); const vy = this.vel.y, e = this.def.bounce || .3, n = rigidGround(this, g.floor, e, .5);
@@ -156,7 +158,7 @@ class Fighter {
     if (was < w && a.t >= w) { const f = this.fwd(_a); let ln = a.lunge * (this.legs().length ? 1 : .6); if (a.foe) { const d = _b.copy(a.foe.pos).sub(this.pos).setY(0).length(); if (d < 1.7) ln *= .35; } this.vel.addScaledVector(f, ln); if (a.hop && this.grounded) this.vel.y += a.hop; a.prev = []; }
     if (a.t >= w && a.t < w + c + .03) {
       const pts = []; if (a.body) pts.push(_c.copy(this.pos).addScaledVector(this.fwd(_a), this.h.z + .25).clone()); else { pts.push(a.limb.p.clone()); if (a.both) this.legs().forEach(l => l !== a.limb && pts.push(l.p.clone())); if (a.weapon && this.hold) { const p = this.hold; for (const k of [0, .55, 1]) pts.push(p.pos.clone().addScaledVector(p.dir, p.h.y * k)); } else if (!a.body) pts.push(a.limb.p.clone().lerp(a.limb.m, .4)); }
-      for (const f of g.fighters) { if (f === this || a.hit.has(f) || !f.hittable || !g.foes(this, f)) continue; for (let i = 0; i < pts.length; i++) { let ok = false; for (const p of a.prev[i] ? [pts[i], a.prev[i].clone().lerp(pts[i], .5)] : [pts[i]]) if (nearestOnBox(f, p, _e).distanceTo(p) < (a.weapon && this.hold ? .3 + Math.min(this.hold.h.x, this.hold.h.z) * .7 : .33)) { ok = true; break; } if (ok) { a.hit.add(f); this.connect(f, _e.clone()); break; } } if (this.state !== 'attack') return; }
+      for (const f of g.fighters) { if (f === this || a.hit.has(f) || !f.hittable || !g.foes(this, f)) continue; for (let i = 0; i < pts.length; i++) { let ok = false; for (const p of a.prev[i] ? [pts[i], a.prev[i].clone().lerp(pts[i], .5)] : [pts[i]]) if (nearestOnBox(f, p, _e).distanceTo(p) < (a.weapon && this.hold ? .3 + Math.min(this.hold.h.x, this.hold.h.z) * .7 : .27 + .06 * (a.limb ? a.limb.th : 1))) { ok = true; break; } if (ok) { a.hit.add(f); this.connect(f, _e.clone()); break; } } if (this.state !== 'attack') return; }
       if (a.weapon) for (const p of g.props) if (!p.holder && this.hold && p.pos.distanceTo(pts[pts.length - 1]) < .7) { p.vel.addScaledVector(this.fwd(_a), 4).setY(5); p.hot = .8; p.owner = this; }
       a.prev = pts;
     }
@@ -166,7 +168,7 @@ class Fighter {
   }
   get hittable() { return this.alive && this.inv <= 0 && this.airHits < 5; }
   connect(f, point) {
-    const a = this.atk, l = a.limb, W = a.weapon && this.hold, pow = a.body ? .75 + this.s.W / 330 : W ? Math.min(4.2, .7 + .22 * Math.sqrt(W.g)) + this.s.armPow * .25 : (l.leg ? this.s.legPow : this.s.armPow) * (l.st ? .78 : 1);
+    const a = this.atk, l = a.limb, W = a.weapon && this.hold, pow = a.body ? .75 + this.s.W / 520 : W ? Math.min(4.2, .7 + .22 * Math.sqrt(W.g)) + this.s.armPow * .25 : (l.leg ? this.s.legPow : this.s.armPow) * (l.st ? .78 : 1);
     const dir = _a.copy(f.pos).sub(this.pos).setY(0).normalize().clone(); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.15;
     const res = f.takeHit({ dmg: a.dmg * pow * (a.mul || 1) * Math.pow(.88, this.combo - 1), kb: a.kb * (.55 + .5 * pow), up: a.up * (.78 + .2 * pow), stun: a.stun, dir, point, from: this, mat: W ? W.mat : a.body ? this.def.mat : l.def.mat, hard: W ? 1 : a.body ? this.def.hard : l.def.hard, word: a.word, big: a.big, strong: l && l.leg && a.mul > 1.75 });
     // 반작용: 단단한 상대를 약한 팔다리로 때리면 내 쪽이 상한다
@@ -212,7 +214,7 @@ class Fighter {
   stepLimbs(dt, rigid) {
     const a = this.state === 'attack' ? this.atk : null, sp = Math.hypot(this.vel.x, this.vel.z); this.phase += (2.2 + sp * 1.9) * dt; const yq = _q2.setFromAxisAngle(UP, this.yaw), mv = _d.set(this.vel.x, 0, this.vel.z).applyQuaternion(_q.copy(yq).conjugate()); const nl = this.legs().length, fl = this.game.floor(this.pos.x, this.pos.z);
     for (const l of this.limbs) {
-      if (l.st > 1) continue; this.sock(l); const R = l.L * (l.def.stretch || 1), heavy = Math.sqrt(l.def.g / 80), act = a && (a.limb === l || a.both && l.leg); let k = lerp(620, 210, heavy) * (l.st ? .5 : 1), z = l.def.loose || .85, t = _a;
+      if (l.st > 1) continue; this.sock(l); const R = l.L * (l.def.stretch || 1), heavy = Math.sqrt(l.def.g / 180), act = a && (a.limb === l || a.both && l.leg); let k = lerp(620, 210, heavy) * (l.st ? .5 : 1), z = l.def.loose || .85, t = _a;
       if (rigid) { k = 30; z = .5; t.copy(l.base).multiplyScalar(1.7).add(_b.set(l.side * .5, l.leg ? -.6 : .5, .1)).applyQuaternion(this.q).add(this.pos); }
       else if (act && a.w && !(a.t > a.T[0] + a.T[1])) {
         const [w, c] = a.T, A = a.t < w ? a.w : a.a, B = a.t < w ? a.w : a.b, u = a.t < w ? 0 : clamp((a.t - w) / (c * .75), 0, 1); t.set(lerp(A[0], B[0], u) * l.side, lerp(A[1], B[1], u), lerp(A[2], B[2], u)); const ext = a.t < w ? .75 : 1.02; if (t.length() > 1) t.normalize(); t.multiplyScalar((a.t < w ? l.L : R) * ext).applyQuaternion(yq).add(l.sock);
@@ -239,7 +241,7 @@ class Fighter {
     this.b.eyes.forEach((e, i) => { const p = e.userData.pupil, s = e.userData.s; this.ex = lerp(this.ex || 0, clamp(-acc.x * .05 + this.w.y * .03, -1, 1), .2); this.ey = lerp(this.ey || 0, clamp(-acc.y * .06 - .15, -1, 1), .2); p.position.x = (this.ex || 0) * s * .42; p.position.y = (this.ey || 0) * s * .42; e.scale.y = this.state === 'ko' ? .22 : this.blink < 0 ? .12 : this.state === 'hurt' || this.state === 'tumble' ? 1.25 : 1; }); this.b.brow.forEach((b, i) => { b.rotation.z = (i ? 1 : -1) * (this.state === 'hurt' || this.state === 'tumble' || this.state === 'ko' || this.win ? -.3 : .38); });
     if (this.flash > 0) this.flash -= dt; this.inner.visible = !(this.inv > 0 && this.state !== 'getup' && Math.floor(this.t * 18) % 2) || !this.alive;
     for (const l of this.limbs) {
-      this.sock(l); if (l.st > 1) { l.j1.position.copy(l.sock); continue; } this.elbow(l); const H = l.L / 2; const seg = (o, a, b) => { o.position.copy(a); _a.copy(b).sub(a); const n = _a.length() || .01; o.quaternion.setFromUnitVectors(DOWN, _a.multiplyScalar(1 / n)); const s = l.st ? .86 : 1; o.scale.set(s, n / H, s); }; seg(l.up, l.sock, l.m); seg(l.lo, l.m, l.p); l.j1.position.copy(l.sock); l.j2.position.copy(l.m); l.end.position.copy(l.p); if (l.leg) { l.end.quaternion.setFromAxisAngle(UP, this.yaw); if (!this.grounded || this.atk && this.atk.limb === l) l.end.quaternion.copy(this.q); } else l.end.quaternion.copy(l.lo.quaternion);
+      this.sock(l); if (l.st > 1) { l.j1.position.copy(l.sock); continue; } this.elbow(l); const H = l.L / 2; const seg = (o, a, b) => { o.position.copy(a); _a.copy(b).sub(a); const n = _a.length() || .01; o.quaternion.setFromUnitVectors(DOWN, _a.multiplyScalar(1 / n)); const s = (l.st ? .86 : 1) * l.th; o.scale.set(s, n / H, s); }; seg(l.up, l.sock, l.m); seg(l.lo, l.m, l.p); l.j1.position.copy(l.sock); l.j2.position.copy(l.m); l.end.position.copy(l.p); if (l.leg) { l.end.quaternion.setFromAxisAngle(UP, this.yaw); if (!this.grounded || this.atk && this.atk.limb === l) l.end.quaternion.copy(this.q); } else l.end.quaternion.copy(l.lo.quaternion);
     }
     const fy = this.game.floor(this.pos.x, this.pos.z); this.ring.visible = fy > -50 && this.alive; this.ring.position.set(this.pos.x, fy + .04, this.pos.z);
     if (this.aura) { const on = this.state === 'charge'; this.aura.visible = on; if (on) { const c = Math.min(1, this.chg.t / FULL); this.chargeAt(this.aura.position); const s = .5 + 1.3 * c + Math.sin(this.t * 40) * .12 * c; this.aura.scale.set(s, s, 1); this.aura.material.color.set(this.chg.full ? '#fff6c8' : this.color); this.aura2.visible = true; this.aura2.material.color.set(this.chg.full ? '#ffd23c' : this.color); this.aura2.position.copy(this.pos); const z = (2.2 + Math.sin(this.t * 22) * .15) * (.6 + .6 * c); this.aura2.scale.set(z, z * 1.25, 1); this.aura2.material.opacity = .5 * c; } else this.aura2.visible = false; }
