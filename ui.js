@@ -121,7 +121,7 @@ $('lbu').onclick = async () => {
 function toSite(e) { e.textContent = '모두의 순위는 '; const a = document.createElement('a'); a.href = SITE; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; a.textContent = '깃헙 페이지'; e.append(a, '에서 볼 수 있습니다.'); }
 function drawBoard(hit, wait) {
   const o = $('lbl'), a = lbMem, me = hit ? a.map(r => r.n === hit.n && r.s === hit.s && r.t === hit.t).lastIndexOf(true) : -1; o.innerHTML = ''; { const n = db() && !lbOff && !wait ? localRows() : []; $('lbu').hidden = !n.length; $('lbu').textContent = `이 기기에만 있는 기록 ${n.length}개 올리기 (${n.map(r => r.n).join(', ')})`; } $('lbe').hidden = a.length > 0 && !lbOff; $('lbe').textContent = wait ? '순위를 불러오는 중입니다.' : lbOff ? '순위 저장소에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.' : '아직 기록이 없습니다. 이기고 첫 이름을 남기세요!'; if (lbOff && !wait && !ON_SITE) toSite($('lbe')); $('lbw').textContent = db() ? '이름은 게임을 하는 모두에게 보입니다.' : '기록은 이 기기에 저장됩니다.';
-  a.forEach((r, i) => { const l = document.createElement('li'); if (i === me) l.className = 'me'; for (const t of [i + 1, r.n, BY[r.b].name, r.s + '%']) { const e = document.createElement('span'); e.textContent = t; l.append(e); } o.append(l); });
+  a.forEach((r, i) => { const l = document.createElement('li'); if (i === me) l.className = 'me'; for (const t of [i + 1, r.n, BY[r.b].name, r.s + '%']) { const e = document.createElement('span'); if (t === r.n) e.dataset.raw = ''; e.textContent = t; l.append(e); } o.append(l); });
 }
 async function openBoard(hit) { drawBoard(hit, !lbMem.length && !lbOff); $('lb').hidden = false; $('lbx').focus(); await board(); if (!$('lb').hidden) drawBoard(hit); }
 const closeBoard = () => { $('lb').hidden = true; };
@@ -129,8 +129,8 @@ $('lbx').onclick = closeBoard; $('lb').onclick = e => { if (e.target === $('lb')
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lb').hidden) { e.stopImmediatePropagation(); closeBoard(); } }, true);
 // 승리 화면의 점수와 이름 칸
 async function scoreForm(r) {
-  const e = $('es'), p = document.createElement('b'); e.hidden = false; p.textContent = `남은 체력 ${r.s}%`; e.append(p); const a = await board(); if (!p.isConnected) return; if (lbOff) { if (ON_SITE) p.textContent += '. 순위 저장소에 연결하지 못했습니다'; else toSite(p); return; }
-  const rank = a.filter(x => order(x, r) <= 0).length + 1; p.textContent += rank <= 10 ? `, ${rank}위!` : `. 10위는 ${a[9].s}%`; if (rank > 10) return;
+  const e = $('es'), p = document.createElement('b'); e.hidden = false; p.textContent = `남은 체력 ${r.s}%`; e.append(p); const a = await board(); if (!p.isConnected) return; if (lbOff) { if (ON_SITE) p.textContent = `남은 체력 ${r.s}%. 순위 저장소에 연결하지 못했습니다`; else toSite(p); return; }
+  const rank = a.filter(x => order(x, r) <= 0).length + 1; p.textContent = `남은 체력 ${r.s}%` + (rank <= 10 ? `, ${rank}위!` : `. 10위는 ${a[9].s}%`); if (rank > 10) return;
   const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button'); i.placeholder = '이름 (8자까지)'; i.setAttribute('aria-label', '리더보드에 남길 이름, 8자까지'); i.autocomplete = 'off'; i.enterKeyHint = 'done'; try { lbName = lbName || localStorage.getItem('zakken-name') || ''; } catch (x) {} i.value = cut8(lbName);
   const fit = () => { if ([...i.value].length > 8) i.value = [...i.value].slice(0, 8).join(''); }; i.addEventListener('input', x => { if (!x.isComposing) fit(); }); i.addEventListener('compositionend', fit); b.textContent = '이름 남기기'; f.append(i, b); e.append(f);
   f.onsubmit = async x => {
