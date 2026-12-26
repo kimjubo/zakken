@@ -28,16 +28,16 @@ const slab = (g, p, col, top, tk) => { const t = tk || p.y; g.add(mesh(box(p.w, 
 
 // 지평선의 웜홀: 바닥과 하늘의 격자가 한 목으로 빨려 들어가는 80년대식 네온 곡면
 function wormhole() {
-  const C = 1.7, R = 34, H = C * Math.acosh(R / C), P = []; for (let i = 0; i <= 56; i++) { const y = -H + 2 * H * i / 56; P.push(new T.Vector2(C * Math.cosh(y / C), y + H)); }
-  const m = new T.Mesh(new T.LatheGeometry(P, 72), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, extensions: { derivatives: true }, uniforms: { t: { value: 0 }, H: { value: H }, C: { value: C } },
+  const C = 1.7, R = 62, H = C * Math.acosh(R / C), P = [], Z = C * Math.acosh(19 / C), n = 80; for (let i = 0; i <= n; i++) { const y = -H + 2 * H * i / n, r = C * Math.cosh(y / C), h = y + Z; P.push(new T.Vector2(r, y < 0 ? (h + Math.sqrt(h * h + .04)) / 2 : h)); } // 아래쪽은 r 19 바깥에서 평평한 바닥이 된다
+  const m = new T.Mesh(new T.LatheGeometry(P, 96), new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, side: T.DoubleSide, blending: T.AdditiveBlending, extensions: { derivatives: true }, uniforms: { t: { value: 0 }, H: { value: H }, C: { value: C } },
     vertexShader: 'varying vec3 p;varying vec2 q;void main(){p=position;q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 p;varying vec2 q;uniform float t,H,C;
       float line(float x,float w){float f=fwidth(x);float d=abs(fract(x-.5)-.5);return (1.-smoothstep(f*w,f*(w+1.),d))*clamp(1.3-f*1.6,0.,1.)+.35*(1.-smoothstep(0.,f*w*4.,d))*clamp(1.-f*2.,0.,1.);}
-      void main(){float y=(p.y-H)/H,r=length(p.xz);float s=y*H/C;
-        float g=max(line(q.x*40.+s*.55,.9),line(s*3.2+t*.9,.9));
+      void main(){float y=q.y*2.-1.,r=length(p.xz);float s=y*H/C;
+        float g=max(line(q.x*56.+s*.55,.9),line(s*4.5+t*.9,.9));
         float throat=exp(-abs(s)*.75);vec3 lo=vec3(.1,.85,1.),mi=vec3(1.,.18,.72),hi=vec3(.62,.25,1.);
         vec3 c=mix(mix(mi,lo,smoothstep(0.,.55,-y)),hi,smoothstep(0.,.6,y));
-        float fade=1.-smoothstep(11.,31.,r);float a=(g*(.55+.9*throat)+throat*.22)*fade*(y>0.?mix(1.,.3,smoothstep(.1,.8,y)):1.);
+        float fade=y>0.?1.-smoothstep(11.,31.,r):(1.-.45*smoothstep(8.,24.,r))*(1.-smoothstep(38.,58.,r));float a=(g*(.55+.9*throat)+throat*.22)*fade*(y>0.?mix(1.,.3,smoothstep(.1,.8,y)):1.);
         gl_FragColor=vec4(c*a,a);}` })); m.frustumCulled = false; return m;
 }
 const PG = 1.6; // 놀이터 가로세로 배율
@@ -45,14 +45,13 @@ const STAGES = {
   bench: {
     name: '조립대', ax: 40, az: 40, sun: ['#fff4e2', 2.1, [6, 14, 9]], hemi: ['#dfe8ff', '#33508f', .75], fog: ['#1b45bd', 14, 46], junk: [],
     build(g, S) {
-      const mat = ctex(512, 512, (c, w, h) => { c.fillStyle = '#2253d6'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 2; for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, h); c.moveTo(0, i * 64); c.lineTo(w, i * 64); c.stroke(); } c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 4; c.strokeRect(0, 0, w, h); }, [14, 14]);
-      const f = flat(mesh(new T.PlaneGeometry(90, 90), M('#fff', .9, 0, mat))); f.rotation.x = -Math.PI / 2; g.add(f);
+      const f = flat(mesh(new T.PlaneGeometry(160, 160), M('#2253d6', .9))); f.rotation.x = -Math.PI / 2; g.add(f);
       const put = (o, x, y, z, ry, rx = Math.PI / 2) => { o.position.set(x, y, z); o.rotation.set(rx, 0, ry); g.add(o); };
       const J = k => { const o = new T.Group(); JUNK[k].make(o); o.scale.setScalar(1.6); return o; };
       put(J('ruler'), -3.4, .06, -2.2, .7); put(J('brush'), 3.3, .12, -2.7, -.6); put(J('sharp'), -2.7, .26, 1.3, .4); put(J('eraser'), 2.6, .22, .9, -.9); put(J('key'), -4.6, .08, .6, 1.9);
       put(J('brick'), 4.3, .3, -.6, .5, 0); put(J('dice'), 1.9, .34, 2.1, .4, 0);
       const tp = buildBody('tape').g; tp.children.filter(c => c.type === 'Group').forEach(c => tp.remove(c)); tp.children.splice(-2); tp.scale.setScalar(1.5); put(tp, -5.6, .5, -4.5, 0);
-      S.hole = wormhole(); S.hole.position.set(0, .15, -27); g.add(S.hole);
+      S.hole = wormhole(); S.hole.position.set(0, .012, -27); g.add(S.hole);
     },
     update(dt, S, game) { if (!game.calm) S.hole.material.uniforms.t.value += dt; },
   },

@@ -52,9 +52,9 @@ $('stages').onclick = e => { const b = e.target.closest('button'); if (b) { cfg.
 $('dice').onclick = () => { if (locked()) return SFX.no(); hideTip(); cfg.builds[slot] = randomBuild(); Net.setBuild(cfg.builds[slot]); SFX.init(); SFX.ui(); show(); draw(); };
 
 function layout() { const w = innerWidth, h = innerHeight; if (!w || !h) return; const p = $('panel').getBoundingClientRect(), side = p.left > 10; G.resize(w, h, screen === 'menu' ? (side ? h > 560 ? { x: 0, y: .42, w: p.left / w, h: .5 } : { x: 0, y: .42, w: p.left / w, h: .56 } : { x: .3, y: .08, w: .7, h: p.top / h - .09 }) : null); }
-function menu() { stopTimers(); Net.close(); $('end').className = ''; myPause = otherPause = false; screen = 'menu'; G.paused = false; G.mode = 'menu'; $('menu').hidden = false; $('hud').hidden = $('end').hidden = true; SFX.music('lobby'); show(); draw(); layout(); }
+function menu() { stopTimers(); closeBoard(); Net.close(); $('end').className = ''; myPause = otherPause = false; screen = 'menu'; G.paused = false; G.mode = 'menu'; $('menu').hidden = false; $('hud').hidden = $('end').hidden = true; SFX.music('lobby'); show(); draw(); layout(); }
 function msg(t, s = '', c = '#fff') { $('mt').textContent = t; $('ms').textContent = s; $('mt').style.color = c; $('msg').classList.remove('pop'); void $('msg').offsetWidth; $('msg').classList.add('pop'); }
-function enter(stage) { SFX.init(); SFX.music(stage); hideTip(); window.focus(); screen = 'fight'; myPause = otherPause = false; $('menu').hidden = $('end').hidden = true; $('end').className = ''; $('hud').hidden = false; if (document.activeElement) document.activeElement.blur(); }
+function enter(stage) { closeBoard(); SFX.init(); SFX.music(stage); hideTip(); window.focus(); screen = 'fight'; myPause = otherPause = false; $('menu').hidden = $('end').hidden = true; $('end').className = ''; $('hud').hidden = false; if (document.activeElement) document.activeElement.blur(); }
 function startMatch() {
   if (Net.role === 'host') { if (!hostNet() || !Net.ready) { menu(); return note('친구가 준비완료를 누르면 시작할 수 있습니다.'); } matchId = Math.floor(Date.now() / 1000) % 1e8; } wins = [0, 0, 0, 0]; rn = 1; enter(cfg.stage); round();
 }
@@ -86,11 +86,33 @@ function setupGame() {
   };
 }
 // 이기든 지든 "승리". 이긴 파이터가 가운데서 방방 뛴다
-function showWin(team) {
-  stopTimers(); msg(''); $('hud').hidden = true; $('toast').hidden = $('combo').hidden = true; G.paused = false; const c = G.cfg, L = c.teams ? [team * 2, team * 2 + 1] : [team], F = L.map(i => ({ build: c.builds[i], slot: i })); G.victory(F); layout(); SFX.win(); const b = c.builds[L[0]];
-  dialog('승리', c.teams ? `${who(team)}: ${F.map(f => BY[f.build.body].name).join(', ')}` : `${label(team)}: ${BY[b.body].name} + ${BY[b.arm].name} 팔 + ${BY[b.leg].name} 다리, ${weigh(b)}g` + (c.guest ? '. 친구가 다시 싸우기를 누르면 이어집니다.' : ''), c.guest ? [['조립대로', menu]] : [['다시 싸우기', startMatch], ['조립대로', menu]]); $('end').className = 'win';
+// 마지막 라운드에 체력이 많이 남은 순서로 10명만 남긴다. 같으면 남은 시간이 긴 쪽이 위
+const order = (a, b) => b.s - a.s || (b.t || 0) - (a.t || 0), LB = 'zakken-lb', cut8 = v => [...String(v).replace(/\s+/g, ' ').trim()].slice(0, 8).join(''); let lbMem = [], lbName = '';
+function board() { try { const a = JSON.parse(localStorage.getItem(LB)); if (Array.isArray(a)) lbMem = a.filter(r => r && typeof r.n === 'string' && r.s > 0 && r.s <= 100 && BY[r.b]).sort(order).slice(0, 10); } catch (e) {} return lbMem; }
+function myScore(team) {
+  const c = G.cfg, on = i => (c.teams ? i >> 1 : i) === team, i = [c.me || 0, c.two && !c.net ? 1 : -1].find(i => i >= 0 && on(i)); if (i === undefined) return null;
+  const f = G.fighters[i], hp = f && f.alive ? Math.max(1, Math.round(f.hp / f.max * 100)) : 0; return hp ? { n: '', b: c.builds[i].body, s: Math.min(100, hp), t: Math.max(0, Math.round(G.time)) } : null;
 }
-function dialog(t, p, bs) { $('et').textContent = t; $('ep').textContent = p; $('eb').innerHTML = ''; bs.forEach(([l, f]) => { const b = document.createElement('button'); b.textContent = l; b.onclick = f; $('eb').append(b); }); $('end').hidden = false; }
+function drawBoard(hit) {
+  const o = $('lbl'), a = board(), me = hit ? a.map(r => r.n === hit.n && r.s === hit.s && r.t === hit.t).lastIndexOf(true) : -1; o.innerHTML = ''; $('lbe').hidden = a.length > 0; a.forEach((r, i) => { const l = document.createElement('li'); if (i === me) l.className = 'me'; for (const t of [i + 1, r.n, BY[r.b].name, r.s + '%']) { const e = document.createElement('span'); e.textContent = t; l.append(e); } o.append(l); });
+}
+function openBoard(hit) { drawBoard(hit); $('lb').hidden = false; $('lbx').focus(); }
+const closeBoard = () => { $('lb').hidden = true; };
+$('lbx').onclick = closeBoard; $('lb').onclick = e => { if (e.target === $('lb')) closeBoard(); }; $('lbBtn').onclick = () => { SFX.init(); SFX.ui(); hideTip(); openBoard(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lb').hidden) { e.stopImmediatePropagation(); closeBoard(); } }, true);
+// 승리 화면의 점수와 이름 칸
+function scoreForm(r) {
+  const e = $('es'), a = board(), rank = a.filter(x => order(x, r) <= 0).length + 1, p = document.createElement('b'); e.hidden = false; p.textContent = `남은 체력 ${r.s}%` + (rank <= 10 ? `, ${rank}위!` : `. 10위는 ${a[9].s}%`); e.append(p); if (rank > 10) return;
+  const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button'); i.placeholder = '이름 (8자까지)'; i.setAttribute('aria-label', '리더보드에 남길 이름, 8자까지'); i.autocomplete = 'off'; i.enterKeyHint = 'done'; try { lbName = lbName || localStorage.getItem('zakken-name') || ''; } catch (x) {} i.value = cut8(lbName);
+  const fit = () => { if ([...i.value].length > 8) i.value = [...i.value].slice(0, 8).join(''); }; i.addEventListener('input', x => { if (!x.isComposing) fit(); }); i.addEventListener('compositionend', fit); b.textContent = '이름 남기기'; f.append(i, b); e.append(f);
+  f.onsubmit = x => { x.preventDefault(); const n = cut8(i.value); if (!n) return i.focus(); lbName = r.n = n; const a = board(); a.push(r); lbMem = a.sort(order).slice(0, 10); try { localStorage.setItem(LB, JSON.stringify(lbMem)); localStorage.setItem('zakken-name', n); } catch (y) {} f.remove(); SFX.bell(); openBoard(r); };
+}
+function showWin(team) {
+  const score = myScore(team);
+  stopTimers(); msg(''); $('hud').hidden = true; $('toast').hidden = $('combo').hidden = true; G.paused = false; const c = G.cfg, L = c.teams ? [team * 2, team * 2 + 1] : [team], F = L.map(i => ({ build: c.builds[i], slot: i })); G.victory(F); layout(); SFX.win(); const b = c.builds[L[0]];
+  dialog('승리', c.teams ? `${who(team)}: ${F.map(f => BY[f.build.body].name).join(', ')}` : `${label(team)}: ${BY[b.body].name} + ${BY[b.arm].name} 팔 + ${BY[b.leg].name} 다리, ${weigh(b)}g` + (c.guest ? '. 친구가 다시 싸우기를 누르면 이어집니다.' : ''), c.guest ? [['조립대로', menu]] : [['다시 싸우기', startMatch], ['조립대로', menu]]); $('end').className = 'win'; if (score) scoreForm(score);
+}
+function dialog(t, p, bs) { $('et').textContent = t; $('ep').textContent = p; $('eb').innerHTML = $('es').innerHTML = ''; $('es').hidden = true; closeBoard(); bs.forEach(([l, f]) => { const b = document.createElement('button'); b.textContent = l; b.onclick = f; $('eb').append(b); }); $('end').hidden = false; }
 const paused = () => screen === 'fight' && myPause;
 // 일시정지: 친구 대전에서는 둘 중 한 사람만 멈춰도 같이 멈춘다
 function applyPause() {
@@ -128,7 +150,7 @@ const held = {}, K1 = { Space: 'jump', KeyE: 'grab', KeyJ: 'punch', KeyK: 'kick'
 const press = (i, k, on) => { const o = G.input[i]; if (k === 'punch' || k === 'kick') { o[k + 'H'] = on; if (on) o[k + 'D'] = 1; } else if (on) o[k] = 1; };
 const clear = () => { for (const k in held) held[k] = 0; for (const o of G.cfg && G.cfg.net ? [G.input[0]] : G.input) o.punchH = o.kickH = o.guard = 0; axes(); };
 function axes() { const a = G.input[0], b = G.input[1], net = G.cfg && G.cfg.net, two = G.cfg && G.cfg.two && !net, h = k => held[k] ? 1 : 0; const solo = two ? () => 0 : h; a.x = h('KeyD') - h('KeyA') + solo('ArrowRight') - solo('ArrowLeft'); a.z = h('KeyS') - h('KeyW') + solo('ArrowDown') - solo('ArrowUp'); a.guard = h('ShiftLeft') || h('ShiftRight'); if (net) return; b.x = h('ArrowRight') - h('ArrowLeft'); b.z = h('ArrowDown') - h('ArrowUp'); b.guard = h('Quote') || h('Numpad5'); }
-addEventListener('keydown', e => { if (screen !== 'fight') return; if (e.code === 'Escape' || e.key === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (e.repeat) return; return paused() ? resume() : pause(); } if (!$('end').hidden) return; if (/^(Arrow|Space|Slash|Quote|Key[WASDE]|Numpad)/.test(e.code) && !e.ctrlKey && !e.metaKey) e.preventDefault(); if (e.repeat) return; held[e.code] = 1; axes(); if (K1[e.code]) press(0, K1[e.code], 1); if (G.cfg.two && !G.cfg.net && K2[e.code]) press(1, K2[e.code], 1); });
+addEventListener('keydown', e => { if (screen !== 'fight' || e.target.tagName === 'INPUT') return; if (e.code === 'Escape' || e.key === 'Escape' || e.code === 'KeyP') { e.preventDefault(); if (e.repeat) return; return paused() ? resume() : pause(); } if (!$('end').hidden) return; if (/^(Arrow|Space|Slash|Quote|Key[WASDE]|Numpad)/.test(e.code) && !e.ctrlKey && !e.metaKey) e.preventDefault(); if (e.repeat) return; held[e.code] = 1; axes(); if (K1[e.code]) press(0, K1[e.code], 1); if (G.cfg.two && !G.cfg.net && K2[e.code]) press(1, K2[e.code], 1); });
 addEventListener('keyup', e => { held[e.code] = 0; if (!G) return; axes(); if (K1[e.code]) press(0, K1[e.code], 0); if (K2[e.code] && !(G.cfg && G.cfg.net)) press(1, K2[e.code], 0); }); addEventListener('blur', () => { if (G && G.stage) { clear(); pause(); } }); document.addEventListener('visibilitychange', () => document.hidden && G && pause());
 const touch = () => document.body.classList.contains('touch');
 $('c').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); });
