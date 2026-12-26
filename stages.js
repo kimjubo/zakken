@@ -37,8 +37,9 @@ function wormhole() {
         float g=max(line(q.x*56.+s*.55,.9),line(s*4.5+t*.9,.9));
         float throat=exp(-abs(s)*.75);vec3 lo=vec3(.1,.85,1.),mi=vec3(1.,.18,.72),hi=vec3(.62,.25,1.);
         vec3 c=mix(mix(mi,lo,smoothstep(0.,.55,-y)),hi,smoothstep(0.,.6,y));
-        float fade=y>0.?1.-smoothstep(11.,31.,r):(1.-.45*smoothstep(8.,24.,r))*(1.-smoothstep(38.,58.,r));float a=(g*(.55+.9*throat)+throat*.22)*fade*(y>0.?mix(1.,.3,smoothstep(.1,.8,y)):1.);
-        gl_FragColor=vec4(c*a,a);}` })); m.frustumCulled = false; return m;
+        float fade=y>0.?1.-smoothstep(.2,1.5,s):(1.-.45*smoothstep(8.,24.,r))*(1.-smoothstep(38.,58.,r))*(1.-smoothstep(3.,16.,-p.z));float a=(g*(.55+.9*throat)+throat*.22)*fade;
+        gl_FragColor=vec4(c*a,a);}` })); m.frustumCulled = false; m.renderOrder = 2; // 앞면에 가린 뒤쪽 선이 비치지 않게, 색 없이 깊이만 먼저 그린다
+  const d = new T.Mesh(m.geometry, new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide })); d.frustumCulled = false; d.renderOrder = 1; m.add(d); return m;
 }
 const PG = 1.6; // 놀이터 가로세로 배율
 const STAGES = {

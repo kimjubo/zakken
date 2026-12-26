@@ -104,16 +104,23 @@ async function record(r) {
     const a = await slots(); let i = a.findIndex(x => !x); if (i < 0) { i = 0; a.forEach((x, j) => { if (order(x, a[i]) > 0) i = j; }); if (order(r, a[i]) >= 0) return 'low'; }
     const p = await call(`/lb/${i}.json`, { method: 'PUT', body: JSON.stringify({ n: r.n, b: r.b, s: r.s, t: r.t }) }); if (p.ok) return 'ok'; if (p.status !== 401 && p.status !== 403) throw Error('db ' + p.status); // 그 칸을 남이 먼저 채웠으면 다시 고른다
   }
-  throw Error('busy');
+  throw Error('규칙에서 거절됨');
 }
 function myScore(team) {
   const c = G.cfg, on = i => (c.teams ? i >> 1 : i) === team, i = [c.me || 0, c.two && !c.net ? 1 : -1].find(i => i >= 0 && on(i)); if (i === undefined) return null;
   const f = G.fighters[i], hp = f && f.alive ? Math.max(1, Math.round(f.hp / f.max * 100)) : 0; return hp ? { n: '', b: c.builds[i].body, s: Math.min(100, hp), t: Math.max(0, Math.round(G.time)) } : null;
 }
+// 공용 순위가 생기기 전에 이 기기에만 저장된 기록. 누르면 모두의 순위에 올린다
+const localRows = () => { try { const a = JSON.parse(localStorage.getItem(LB)); return Array.isArray(a) ? tidy(a) : []; } catch (e) { return []; } };
+$('lbu').onclick = async () => {
+  const b = $('lbu'), a = localRows(); if (b.disabled || !a.length) return; b.disabled = true; b.textContent = '올리는 중'; let last = a[0], err = '';
+  while (a.length) { try { await record(a[0]); } catch (e) { err = e.message; break; } a.shift(); try { a.length ? localStorage.setItem(LB, JSON.stringify(a)) : localStorage.removeItem(LB); } catch (e) {} }
+  b.disabled = false; await openBoard(last); if (err) b.textContent = `올리지 못했습니다 (${err}). 다시 시도`;
+};
 // Claude 링크처럼 바깥 연결이 막힌 곳에서는 깃헙 페이지로 안내한다
 function toSite(e) { e.textContent = '모두의 순위는 '; const a = document.createElement('a'); a.href = SITE; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; a.textContent = '깃헙 페이지'; e.append(a, '에서 볼 수 있습니다.'); }
 function drawBoard(hit, wait) {
-  const o = $('lbl'), a = lbMem, me = hit ? a.map(r => r.n === hit.n && r.s === hit.s && r.t === hit.t).lastIndexOf(true) : -1; o.innerHTML = ''; $('lbe').hidden = a.length > 0 && !lbOff; $('lbe').textContent = wait ? '순위를 불러오는 중입니다.' : lbOff ? '순위 저장소에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.' : '아직 기록이 없습니다. 이기고 첫 이름을 남기세요!'; if (lbOff && !wait && !ON_SITE) toSite($('lbe')); $('lbw').textContent = db() ? '이름은 게임을 하는 모두에게 보입니다.' : '기록은 이 기기에 저장됩니다.';
+  const o = $('lbl'), a = lbMem, me = hit ? a.map(r => r.n === hit.n && r.s === hit.s && r.t === hit.t).lastIndexOf(true) : -1; o.innerHTML = ''; { const n = db() && !lbOff && !wait ? localRows() : []; $('lbu').hidden = !n.length; $('lbu').textContent = `이 기기에만 있는 기록 ${n.length}개 올리기 (${n.map(r => r.n).join(', ')})`; } $('lbe').hidden = a.length > 0 && !lbOff; $('lbe').textContent = wait ? '순위를 불러오는 중입니다.' : lbOff ? '순위 저장소에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.' : '아직 기록이 없습니다. 이기고 첫 이름을 남기세요!'; if (lbOff && !wait && !ON_SITE) toSite($('lbe')); $('lbw').textContent = db() ? '이름은 게임을 하는 모두에게 보입니다.' : '기록은 이 기기에 저장됩니다.';
   a.forEach((r, i) => { const l = document.createElement('li'); if (i === me) l.className = 'me'; for (const t of [i + 1, r.n, BY[r.b].name, r.s + '%']) { const e = document.createElement('span'); e.textContent = t; l.append(e); } o.append(l); });
 }
 async function openBoard(hit) { drawBoard(hit, !lbMem.length && !lbOff); $('lb').hidden = false; $('lbx').focus(); await board(); if (!$('lb').hidden) drawBoard(hit); }
@@ -127,8 +134,8 @@ async function scoreForm(r) {
   const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button'); i.placeholder = '이름 (8자까지)'; i.setAttribute('aria-label', '리더보드에 남길 이름, 8자까지'); i.autocomplete = 'off'; i.enterKeyHint = 'done'; try { lbName = lbName || localStorage.getItem('zakken-name') || ''; } catch (x) {} i.value = cut8(lbName);
   const fit = () => { if ([...i.value].length > 8) i.value = [...i.value].slice(0, 8).join(''); }; i.addEventListener('input', x => { if (!x.isComposing) fit(); }); i.addEventListener('compositionend', fit); b.textContent = '이름 남기기'; f.append(i, b); e.append(f);
   f.onsubmit = async x => {
-    x.preventDefault(); const n = cut8(i.value); if (!n) return i.focus(); if (b.disabled) return; lbName = r.n = n; try { localStorage.setItem('zakken-name', n); } catch (y) {} b.disabled = true; b.textContent = '저장 중'; let k = ''; try { k = await record(r); } catch (y) {}
-    if (!f.isConnected) return; if (!k) { b.disabled = false; b.textContent = '다시 시도'; p.textContent = '저장하지 못했습니다'; return; } f.remove(); p.textContent = `남은 체력 ${r.s}%, 이름을 남겼습니다`; if (k === 'low') { p.textContent = '그사이 10위 밖으로 밀렸습니다'; return openBoard(); } SFX.bell(); openBoard(r);
+    x.preventDefault(); const n = cut8(i.value); if (!n) return i.focus(); if (b.disabled) return; lbName = r.n = n; try { localStorage.setItem('zakken-name', n); } catch (y) {} b.disabled = true; b.textContent = '저장 중'; let k = '', why = ''; try { k = await record(r); } catch (y) { why = y.message; }
+    if (!f.isConnected) return; if (!k) { b.disabled = false; b.textContent = '다시 시도'; p.textContent = `저장하지 못했습니다 (${why})`; return; } f.remove(); p.textContent = `남은 체력 ${r.s}%, 이름을 남겼습니다`; if (k === 'low') { p.textContent = '그사이 10위 밖으로 밀렸습니다'; return openBoard(); } SFX.bell(); openBoard(r);
   };
 }
 function showWin(team) {
