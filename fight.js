@@ -39,7 +39,7 @@ class Prop {
     g.bound(this, this.pos.y - Math.min(this.h.x, this.h.y, this.h.z), .15, .5);
     for (const f of g.fighters) {
       if (f.state === 'out' || f === this.owner && this.hot > 0) continue; _a.copy(this.pos).sub(nearestOnBox(f, this.pos, _e)); const d = _a.length(), r = Math.min(this.h.x, this.h.z) + .12; if (d > r) continue;
-      if (this.hot > 0 && this.vel.length() > 6 && this.owner && g.foes(this.owner, f)) { const v = this.vel.clone(); f.takeHit({ dmg: Math.min(34, 6 + 1.5 * Math.sqrt(this.g)), big: this.big, dir: v.clone().setY(0).normalize(), point: _e.clone(), kb: Math.min(13, 5 + Math.sqrt(this.g) * .6), up: this.big ? 7 : 3.5, stun: .4, from: this.owner, mat: this.mat, hard: 1, word: '명중!' }); this.hot = 0; this.vel.multiplyScalar(-.25).setY(4); if (--this.hp <= 0) return this.shatter(); }
+      if (this.hot > 0 && this.vel.length() > 6 && this.owner && g.foes(this.owner, f)) { const v = this.vel.clone(); f.takeHit({ dmg: Math.min(34, 6 + 1.5 * Math.sqrt(this.g)), big: this.big, dir: v.clone().setY(0).normalize(), point: _e.clone(), kb: Math.min(13, 5 + Math.sqrt(this.g) * .6), up: this.big ? 7 : 3.5, stun: .4, from: this.owner, mat: this.mat, hard: 1, word: '명중!' }); f.by = null; this.hot = 0; this.vel.multiplyScalar(-.25).setY(4); if (--this.hp <= 0) return this.shatter(); }
       else if (d > .001) { _a.multiplyScalar(1 / d); this.pos.addScaledVector(_a, r - d); const k = _b.copy(f.vel).sub(this.vel).dot(_a); if (k > 0) { const m = f.s.W / (f.s.W + this.g); this.vel.addScaledVector(_a, k * 1.05 * (this.big ? m : 1)); if (this.big) { f.vel.x -= _a.x * k * (1 - m); f.vel.z -= _a.z * k * (1 - m); } } }
     }
     if (this.pos.y < -14 || this.age > 45 && !this.holder && g.props.length > 11) this.remove();
@@ -123,7 +123,7 @@ class Fighter {
     const fl = g.floor(this.pos.x, this.pos.z), rigid = this.state === 'tumble' || this.state === 'ko';
     if (rigid) {
       this.vel.y -= G_BODY * dt; this.pos.addScaledVector(this.vel, dt); spin(this.q, this.w, dt); const vy = this.vel.y, e = this.def.bounce || .3, n = rigidGround(this, g.floor, e, .5);
-      if (n) { if (vy < -5) { SFX.land(.7); g.shake = Math.max(g.shake, .12); g.fx.scraps(_a.copy(this.pos).setY(fl + .1), g.stage.dust || ['#fff', '#e8d6b0'], 5, 3); } this.air += dt; this.vel.multiplyScalar(1 - 1.6 * dt); this.w.multiplyScalar(1 - 3 * dt); }
+      if (n) { if (vy < -5) { SFX.land(.7); g.jolt(.12, this.owner); g.fx.scraps(_a.copy(this.pos).setY(fl + .1), g.stage.dust || ['#fff', '#e8d6b0'], 5, 3); } this.air += dt; this.vel.multiplyScalar(1 - 1.6 * dt); this.w.multiplyScalar(1 - 3 * dt); }
       if (this.state === 'tumble' && n && this.air > .12 && (take('jump') || this.air > (this.def.bounce ? .38 : .62) && this.vel.length() < 2.6 || this.air > 1.3)) { this.state = 'getup'; this.t = 0; this.inv = .75; this.grounded = true; this.vel.y = 2; this.airHits = 0; }
     } else {
       const st = this.state; let mx = inp.mx, mz = inp.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } const nl = this.legs().length; let sp = s.speed * [.42, .68, 1][nl]; const foe = g.nearest(this, 99);
@@ -150,7 +150,7 @@ class Fighter {
     // 경계
     const S = g.stage, foot = this.pos.y - (rigid ? .35 : this.standY()), live = g.inside(this.pos.x, this.pos.z); if (this.flyOut && (!rigid || this.air > .5 && live)) this.flyOut = false;
     // 장외는 기 모은 킥에 맞고 10% 확률에 걸렸을 때만(flyOut). 이미 진 몸은 그냥 넘어간다
-    if (!(S.fall && (this.over || this.flyOut && rigid || this.state === 'ko' && !g.inside(this.pos.x, this.pos.z)))) { const n = g.bound(this, foot, .4, rigid ? .55 : .1); if (n && n.v > 7.5 && this.alive && rigid) { g.shake = .3; SFX.hit(this.def.mat, .8); g.fx.word('쾅', this.pos, 1.5); this.hurt(4, V(n.x, 0, n.z), nearestOnBox(this, _b.copy(this.pos).addScaledVector(_a.set(n.x, 0, n.z), -3), V())); } } else if (!live) this.over = true;
+    if (!(S.fall && (this.over || this.flyOut && rigid || this.state === 'ko' && !g.inside(this.pos.x, this.pos.z)))) { const n = g.bound(this, foot, .4, rigid ? .55 : .1); if (n && n.v > 7.5 && this.alive && rigid) { g.jolt(.3, this); SFX.hit(this.def.mat, .8); g.fx.word('쾅', this.pos, 1.5); this.hurt(4, V(n.x, 0, n.z), nearestOnBox(this, _b.copy(this.pos).addScaledVector(_a.set(n.x, 0, n.z), -3), V())); } } else if (!live) this.over = true;
     if (this.pos.y < -7) { const live = this.alive; this.drop(); this.state = 'out'; this.hp = 0; this.hide(); if (live) { SFX.ko(); g.toast(`${this.tag()} 장외!`); g.onDown(this, true); } return; }
     this.stepLimbs(dt, rigid);
   }
@@ -171,13 +171,13 @@ class Fighter {
   connect(f, point) {
     const a = this.atk, l = a.limb, W = a.weapon && this.hold, pow = a.body ? .75 + this.s.W / 520 : W ? Math.min(4.2, .7 + .22 * Math.sqrt(W.g)) + this.s.armPow * .25 : (l.leg ? this.s.legPow : this.s.armPow) * (l.st ? .78 : 1);
     const dir = _a.copy(f.pos).sub(this.pos).setY(0).normalize().clone(); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.15;
-    const res = f.takeHit({ dmg: a.dmg * pow * (a.mul || 1) * Math.pow(.88, this.combo - 1), kb: a.kb * (.55 + .5 * pow), up: a.up * (.78 + .2 * pow), stun: a.stun, dir, point, from: this, mat: W ? W.mat : a.body ? this.def.mat : l.def.mat, hard: W ? 1 : a.body ? this.def.hard : l.def.hard, word: a.word, big: a.big, strong: l && l.leg && a.mul > 1.75 });
+    const res = f.takeHit({ dmg: a.dmg * pow * (a.mul || 1) * Math.pow(.88, this.combo - 1), kb: a.kb * (.55 + .5 * pow), up: a.up * (.78 + .2 * pow), stun: a.stun, dir, point, from: this, mat: W ? W.mat : a.body ? this.def.mat : l.def.mat, hard: W ? 1 : a.body ? this.def.hard : l.def.hard, word: a.word, big: a.big, strong: l && l.leg && a.mul > 1.75 }); f.by = null;
     // 반작용: 단단한 상대를 약한 팔다리로 때리면 내 쪽이 상한다
     if (W) { W.hp -= a.big ? 1.4 : 1; if (W.hp <= 0) W.shatter(); } else if (a.body) this.hurt(1.5, dir.clone().negate(), nearestOnBox(this, point, V())); else this.limbHurt(l, a.dmg * .24 * f.def.hard / Math.max(.6, l.def.hard) * (res === 'block' ? 1.7 : 1), dir); if (this.combo > 1) this.game.combo(this);
   }
   takeHit(h) {
     if (!this.hittable) return; const g = this.game, front = this.fwd(_b).dot(h.dir) < .15, edge = g.stage.fall ? .6 + .5 * (1 - this.hp / this.max) : 1, L = this.s.light; if (edge < 1) h.kb *= edge; // 장외가 있는 곳은 다칠수록 멀리 날아간다
-    g.stop = h.big ? .1 : .05; g.shake = Math.max(g.shake, h.big ? .34 : .13);
+    this.by = h.from; g.freeze(h.big ? .1 : .05, this, h.from); g.jolt(h.big ? .34 : .13, this, h.from);
     if (this.guard && front && h.from) { const A = this.arms(); A.forEach(l => this.limbHurt(l, h.dmg * .42 / A.length * (h.hard || 1), h.dir)); this.hp -= h.dmg * .12; this.vel.addScaledVector(h.dir, h.kb * .6 * L); SFX.block(); g.fx.word('막음', h.point, .9, '#ffffff'); g.fx.burst(h.point, .8); if (this.hp <= 0) this.ko(h.dir); return 'block'; }
     const air = this.state === 'tumble', down = air && this.air > .1, dmg = h.dmg * (down ? .55 : 1); if (air) this.airHits++;
     this.vel.x = h.dir.x * h.kb * L + this.vel.x * .2; this.vel.z = h.dir.z * h.kb * L + this.vel.z * .2; this.poise = (this.t < 1.2 && this.state === 'hurt' ? this.poise || 0 : 0) + h.kb * L;
@@ -208,7 +208,7 @@ class Fighter {
     if (l.hp < l.max * .5 && !l.st) { l.st = 1; l.k1 = rnd(.55, 1) * pick([-1, 1]); l.k2 = rnd(-1, 1); SFX.crumple(); g.fx.word({ metal: '휘청', wood: '찌직', plastic: '꺾!' }[l.def.mat] || '꺾!', l.m, 1.1, '#ffffff'); }
   }
   breakLimb(l, dir) {
-    const g = this.game; l.st = 2; if (this.hold && this.holdArm === l.i) this.drop(); const p = new Prop(g, null, l.m, l); p.vel.copy(dir).multiplyScalar(5).add(_a.set(rnd(-2, 2), 7, rnd(-2, 2))); p.limbKey = this.slot * 4 + l.i; p.name = '부러진 ' + l.def.name; g.props.push(p); for (const o of [l.j2, l.end]) g.world.remove(o); g.fx.scraps(l.m, ['#f3ead0', this.color, '#fff'], 14, 6); g.fx.word({ wood: '뚝!', metal: '챙강!', plastic: '뽀각!' }[l.def.mat], l.m, 1.8, '#ff6a4d'); SFX.snap(); g.stop = .09; g.shake = Math.max(g.shake, .3); if (this.atk && this.atk.limb === l) { this.atk = null; if (this.state === 'attack') this.state = 'free'; } if (this.alive && g.live) g.toast(`${this.tag()} ${l.leg ? '다리' : '팔'} 부러짐!`);
+    const g = this.game; l.st = 2; if (this.hold && this.holdArm === l.i) this.drop(); const p = new Prop(g, null, l.m, l); p.vel.copy(dir).multiplyScalar(5).add(_a.set(rnd(-2, 2), 7, rnd(-2, 2))); p.limbKey = this.slot * 4 + l.i; p.name = '부러진 ' + l.def.name; g.props.push(p); for (const o of [l.j2, l.end]) g.world.remove(o); g.fx.scraps(l.m, ['#f3ead0', this.color, '#fff'], 14, 6); g.fx.word({ wood: '뚝!', metal: '챙강!', plastic: '뽀각!' }[l.def.mat], l.m, 1.8, '#ff6a4d'); SFX.snap(); g.freeze(.09, this, this.by); g.jolt(.3, this, this.by); if (this.atk && this.atk.limb === l) { this.atk = null; if (this.state === 'attack') this.state = 'free'; } if (this.alive && g.live) g.toast(`${this.tag()} ${l.leg ? '다리' : '팔'} 부러짐!`);
   }
   tag() { return `${this.slot + 1}P ${this.name}`; }
   ko(dir) { this.hp = 0; this.drop(); this.state = 'ko'; this.atk = null; this.air = 0; this.grounded = false; this.vel.x += dir.x * 5; this.vel.z += dir.z * 5; this.vel.y = Math.max(this.vel.y, 7); this.w.set(rnd(-9, 9), rnd(-5, 5), rnd(-9, 9)); for (let i = 0; i < 5; i++) this.dent(_e.set(rnd(-1, 1) * this.h.x, rnd(-1, 1) * this.h.y, rnd(-1, 1) * this.h.z).applyQuaternion(this.q).add(this.pos).clone(), V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), .4); this.limbs.forEach(l => { if (l.st < 2 && Math.random() < .55) this.breakLimb(l, V(rnd(-1, 1), 0, rnd(-1, 1))); }); this.game.fx.scraps(this.pos, this.scrap(), 40, 9); SFX.ko(); this.game.onDown(this); }
@@ -282,6 +282,10 @@ class Game {
     const es = new T.Scene(), pm = new T.PMREMGenerator(R); es.add(new T.Mesh(new T.BoxGeometry(20, 20, 20), new T.MeshBasicMaterial({ color: '#8b93a0', side: T.BackSide }))); for (const [x, y, z, s, k] of [[0, 9, 0, 8, 5], [-9, 2, 3, 5, 3], [9, 3, -2, 4, 3], [0, 2, 9, 5, 2]]) { const m = new T.Mesh(new T.BoxGeometry(s, s * .5, s), new T.MeshBasicMaterial({ color: new T.Color(k, k, k) })); m.position.set(x, y, z); es.add(m); } this.scene.environment = pm.fromScene(es, .03).texture;
     this.fx = new FX(this.scene); this.cache = {}; this.fighters = []; this.props = []; this.floor = this.floor.bind(this); this.shake = this.stop = 0; this.camYaw = 0; this.camP = V(0, 6, 14); this.camL = V(0, 1, 0); this.slow = 1; this.on = {}; this.input = [{}, {}];
   }
+  // 화면 흔들림은 이 화면에서 조종하는 파이터가 때리거나 맞은 때만. 잠깐 멈추는 연출은 사람이 낀 타격에만
+  mine(f) { const c = this.cfg || {}; return !!f && (f.slot === (c.me || 0) || f.slot === 1 && !!c.two && !c.net); }
+  jolt(v, ...F) { if (F.some(f => this.mine(f))) this.shake = Math.max(this.shake, v); }
+  freeze(v, ...F) { if (F.some(f => f && f.human)) this.stop = Math.max(this.stop, v); }
   isLocal(f) { return this.mode === 'fight' && f.human; }
   toast(t, f) { this.on.toast && this.on.toast(t, f); } combo(f) { this.on.combo && this.on.combo(f); }
   floor(x, z) { const P = this.stage.plates; if (!P) return 0; let y = -99; for (const p of P) if (p.y > y && Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2) y = p.y; return y; }
