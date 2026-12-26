@@ -26,6 +26,7 @@ const roundBox = (w, h, d, r) => { // 쿠션용
 // 판: x, z 중심 / w, d 크기 / y 높이. 첫 번째가 바닥 판이고 나머지는 뛰어 올라간다
 const slab = (g, p, col, top, tk) => { const t = tk || p.y; g.add(mesh(box(p.w, t, p.d), [col, col, top || col, col, col, col], p.x, p.y - t / 2, p.z)); };
 
+const PG = 1.6; // 놀이터 가로세로 배율
 const STAGES = {
   bench: {
     name: '조립대', ax: 40, az: 40, sun: ['#fff4e2', 2.1, [6, 14, 9]], hemi: ['#dfe8ff', '#33508f', .75], fog: ['#1b45bd', 14, 46], junk: [],
@@ -40,20 +41,20 @@ const STAGES = {
     },
   },
   playground: {
-    name: '놀이터', note: '축구공이 굴러온다', plates: [{ x: 0, z: 0, w: 19.4, d: 12.4, y: 0 }, { x: -6.7, z: -3.3, w: 6, d: 5.8, y: .85 }, { x: 5.4, z: -3.6, w: 8.6, d: 5.2, y: .95 }, { x: 8, z: -4.5, w: 3.4, d: 3.4, y: 1.85 }], sun: ['#fff0d2', 2.5, [9, 16, 8]], hemi: ['#bfe3ff', '#b48a55', .7], fog: ['#c9ecff', 34, 90],
+    name: '놀이터', note: '축구공이 굴러온다', plates: [{ x: 0, z: 0, w: 19.4, d: 12.4, y: 0 }, { x: -6.7, z: -3.3, w: 6, d: 5.8, y: .85 }, { x: 5.4, z: -3.6, w: 8.6, d: 5.2, y: .95 }, { x: 8, z: -4.5, w: 3.4, d: 3.4, y: 1.85 }].map(p => ({ x: p.x * PG, z: p.z * PG, w: p.w * PG, d: p.d * PG, y: p.y })), items: 11, half: 23, sun: ['#fff0d2', 2.5, [9, 16, 8]], hemi: ['#bfe3ff', '#b48a55', .7], fog: ['#c9ecff', 46, 105],
     junk: ['twig', 'stone', 'cap', 'shovel', 'acorn', 'marble'], big: ['log', 'rock', 'water'],
     build(g, S) {
       skyDome(g, '#2f95ea', '#d8f1ff');
       const grass = flat(mesh(new T.CircleGeometry(95, 40), M('#fff', 1, 0, noiseTex('grass', '#69b545', ['#4f9a33', '#86cf5c', '#5aa53b'], [26, 26])), 0, -.12, 0)); grass.rotation.x = -Math.PI / 2; g.add(grass);
-      const sg = new T.PlaneGeometry(22, 15, 44, 30), p = sg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.random() * .07 - .05); sg.computeVertexNormals();
-      const sand = flat(mesh(sg, M('#fff', 1, 0, noiseTex('sand', '#ecc583', ['#d3a65f', '#f8dda9', '#c4954f'], [3, 2], 16000)))); sand.rotation.x = -Math.PI / 2; g.add(sand);
+      const sg = new T.PlaneGeometry(22 * PG, 15 * PG, 60, 42), p = sg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.random() * .07 - .05); sg.computeVertexNormals();
+      const sand = flat(mesh(sg, M('#fff', 1, 0, noiseTex('sand', '#ecc583', ['#d3a65f', '#f8dda9', '#c4954f'], [5, 3], 16000)))); sand.rotation.x = -Math.PI / 2; g.add(sand);
       const wd = M('#fff', .85, 0, woodTex('log', '#b97b45', '#b97b45', 1, [3, 1]));
-      for (const [l, x, z, r] of [[22, 0, -7.1, 0], [22, 0, 7.1, 0], [14.4, -10.7, 0, 1], [14.4, 10.7, 0, 1]]) { const m = mesh(cyl(.55, .55, l, 18), wd, x, .3, z); m.rotation.set(0, 0, Math.PI / 2); if (r) m.rotation.set(Math.PI / 2, 0, 0); g.add(m); }
+      for (const [l, x, z, r] of [[34.6, 0, -10.9, 0], [34.6, 0, 10.9, 0], [22, -16.5, 0, 1], [22, 16.5, 0, 1]]) { const m = mesh(cyl(.55, .55, l, 18), wd, x, .3, z); m.rotation.set(0, 0, Math.PI / 2); if (r) m.rotation.set(Math.PI / 2, 0, 0); g.add(m); }
       const PL = STAGES.playground.plates; { // 나무 데크, 고무 발판, 놀이 블록
-        const p = PL[1]; for (let i = 0; i < 6; i++) g.add(mesh(box(p.w, .16, .9), M(i % 2 ? '#d59a5c' : '#c78a4c', .85), p.x, p.y - .08, p.z - p.d / 2 + .48 + i * .966)); g.add(mesh(box(p.w - .3, p.y - .16, p.d - .3), M('#8a5a30', .95), p.x, (p.y - .16) / 2, p.z));
+        const p = PL[1], n = 9, u = p.d / n; for (let i = 0; i < n; i++) g.add(mesh(box(p.w, .16, u - .06), M(i % 2 ? '#d59a5c' : '#c78a4c', .85), p.x, p.y - .08, p.z - p.d / 2 + (i + .5) * u)); g.add(mesh(box(p.w - .3, p.y - .16, p.d - .3), M('#8a5a30', .95), p.x, (p.y - .16) / 2, p.z));
         slab(g, PL[2], M('#e2413a', .7), M('#fff', .85, 0, noiseTex('rub1', '#f05a45', ['#ff8a6a', '#c93a2c', '#ffd0a0'], [2, 1.2], 5000, 4))); slab(g, PL[3], M('#1f6fe5', .6), M('#fff', .8, 0, noiseTex('rub2', '#2f7ff0', ['#6fb0ff', '#1a58bf', '#bfe0ff'], [1, 1], 4000, 5)), .9); }
       // 미끄럼틀
-      const sl = new T.Group(); sl.position.set(-13, 0, -13); sl.rotation.y = .5; g.add(sl);
+      const sl = new T.Group(); sl.position.set(-17, 0, -15); sl.rotation.y = .5; g.add(sl);
       const red = M('#ff4b2b', .35), yel = M('#ffd21f', .35), blu = M('#1f6fe5', .35);
       const pts = [[0, 11, -4], [0, 10.6, -1.5], [0, 7.5, 2], [0, 4, 5.5], [0, 1.4, 8.4], [0, .9, 10.6]].map(a => V(...a)), cv = new T.CatmullRomCurve3(pts);
       const sh = new T.Shape(); sh.moveTo(-1.9, 1.1); sh.lineTo(-1.6, 1.1); sh.lineTo(-1.5, .1); sh.lineTo(1.5, .1); sh.lineTo(1.6, 1.1); sh.lineTo(1.9, 1.1); sh.lineTo(1.8, -.2); sh.lineTo(-1.8, -.2);
@@ -63,14 +64,14 @@ const STAGES = {
       for (const x of [-1.9, 1.9]) for (const z of [-7.5, -3.6]) sl.add(mesh(cyl(.28, .28, 16, 12), red, x, 8, z)); sl.add(mesh(box(4.4, .4, 4.4), blu, 0, 10.6, -5.5));
       const roof = mesh(new T.ConeGeometry(4, 3, 4), red, 0, 17, -5.5); roof.rotation.y = .785; sl.add(roof); for (let i = 0; i < 7; i++) sl.add(mesh(box(3.6, .25, .4), blu, 0, 1.3 + i * 1.4, -8));
       // 그네
-      const sw = new T.Group(); sw.position.set(10, 0, -15); g.add(sw); for (const s of [-1, 1]) for (const z of [-3, 3]) { const m = mesh(cyl(.25, .25, 15.4, 10), blu, s * 6.4, 7.4, z * .55); m.rotation.x = -z * .07; sw.add(m); }
+      const sw = new T.Group(); sw.position.set(14, 0, -20); g.add(sw); for (const s of [-1, 1]) for (const z of [-3, 3]) { const m = mesh(cyl(.25, .25, 15.4, 10), blu, s * 6.4, 7.4, z * .55); m.rotation.x = -z * .07; sw.add(m); }
       const bar = mesh(cyl(.27, .27, 13.6, 10), red, 0, 14.8, 0); bar.rotation.z = Math.PI / 2; sw.add(bar);
       S.swings = [-3, 3].map(x => { const s = new T.Group(); s.position.set(x, 14.8, 0); for (const k of [-1, 1]) s.add(mesh(cyl(.05, .05, 11.6, 5), M('#8b939c', .4, .7), k * 1.2, -5.8, 0)); s.add(mesh(box(3, .3, 1.3), yel, 0, -11.6, 0)); sw.add(s); return s; });
       // 나무와 구름
       for (const [x, z, s] of [[-30, -34, 1.3], [-14, -40, 1.6], [3, -36, 1.2], [22, -38, 1.7], [38, -30, 1.4], [-34, -8, 1.2], [33, -6, 1.3]]) { g.add(mesh(cyl(.9 * s, 1.2 * s, 9 * s, 9), M('#7b5333', 1), x, 4.5 * s, z)); for (let i = 0; i < 4; i++) g.add(mesh(new T.IcosahedronGeometry(rnd(3.4, 4.8) * s, 1), M(pick(['#4c9e3f', '#5cb04a', '#3f8c3a']), 1, 0, null, { flatShading: true }), x + rnd(-3, 3) * s, (10 + rnd(0, 4)) * s, z + rnd(-2, 2) * s)); }
       const cl = new T.MeshBasicMaterial({ color: '#fff', fog: false }); for (let i = 0; i < 7; i++) for (let k = 0; k < 4; k++) { const m = new T.Mesh(new T.SphereGeometry(rnd(3, 5), 12, 8), cl); m.scale.y = .55; m.position.set(-60 + i * 20 + k * 4.5, 30 + (i % 3) * 6 + rnd(1.5), -72); g.add(m); }
       // 양동이
-      const bk = mesh(cyl(1.5, 1.1, 2.4, 24, 1, true), M('#ff6fa3', .4, 0, null, { side: T.DoubleSide }), 8, 1.1, -9.2); g.add(bk); const cone = mesh(cyl(1, 1.4, 1.9, 20), M('#e0b46c', 1), -7, .9, -9); g.add(cone);
+      const bk = mesh(cyl(1.5, 1.1, 2.4, 24, 1, true), M('#ff6fa3', .4, 0, null, { side: T.DoubleSide }), 11, 1.1, -13.4); g.add(bk); const cone = mesh(cyl(1, 1.4, 1.9, 20), M('#e0b46c', 1), -3.5, .9, -13.2); g.add(cone);
       // 굴러오는 축구공
       const bt = ctex(256, 128, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#16171b'; for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) { c.beginPath(); for (let a = 0; a < 5; a++) c.lineTo((k + (r % 2) / 2 + .25) * 43 + Math.cos(a * 1.257) * 12, 16 + r * 32 + Math.sin(a * 1.257) * 9); c.fill(); } });
       const b = S.ball = mesh(new T.SphereGeometry(1.7, 28, 20), M('#fff', .45, 0, bt)); b.visible = false; g.add(b); S.v = V();
@@ -79,10 +80,10 @@ const STAGES = {
     update(dt, S, game) {
       S.t = (S.t || 0) + dt; S.swings.forEach((s, i) => s.rotation.x = Math.sin(S.t * 1.05 + i * 1.9) * .42);
       const b = S.ball;
-      if (!b.visible) { if (game.live && (S.next -= dt) < 0) { const s = pick([-1, 1]); b.position.set(-s * 17, 3, rnd(1.5, 4)); S.v.set(s * rnd(6.5, 8.5), 0, 0); S.d = s; b.visible = true; S.hit = new Map(); game.toast('공 굴러온다!'); } return; }
+      if (!b.visible) { if (game.live && (S.next -= dt) < 0) { const s = pick([-1, 1]); b.position.set(-s * 26, 3, rnd(2.5, 7)); S.v.set(s * rnd(8.5, 11), 0, 0); S.d = s; b.visible = true; S.hit = new Map(); game.toast('공 굴러온다!'); } return; }
       S.v.y -= 18 * dt; b.position.addScaledVector(S.v, dt); if (b.position.y < 1.7) { b.position.y = 1.7; S.v.y = Math.abs(S.v.y) > 1.5 ? -S.v.y * .5 : 0; }
       b.rotateOnWorldAxis(V(S.v.z, 0, -S.v.x).normalize(), S.v.length() / 1.7 * dt);
-      game.hazard(b.position, 1.7, S.v, S.hit, 11, dt); if (b.position.x * S.d > 19) { b.visible = false; S.next = rnd(9, 15); }
+      game.hazard(b.position, 1.7, S.v, S.hit, 11, dt); if (b.position.x * S.d > 28) { b.visible = false; S.next = rnd(9, 15); }
     },
   },
   living: {

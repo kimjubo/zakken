@@ -38,7 +38,7 @@ function randomBuild() {
   for (;;) { const b = { body: pick(BODIES).id, arm: pick(LIMBS).id, leg: pick(LIMBS).id }; if (weigh(b) <= LIMIT) return b; }
 }
 // 무게 -> 성능
-const AIR = 1.6;     // 점프에서 착지까지 걸리는 시간(초). 높이는 부품마다 다르다
+const AIR = .8;      // 점프에서 착지까지 걸리는 시간(초). 높이는 부품마다 다르다
 function statsOf(b) {
   const W = weigh(b), k = W / LIMIT, a = BY[b.arm], l = BY[b.leg];
   const pow = p => (.8 + 1.08 * Math.pow(p.g / 180, .42)) * (p.sharp || 1);

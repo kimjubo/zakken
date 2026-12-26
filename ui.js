@@ -73,7 +73,7 @@ function buildHud() {
 }
 const label = i => { const c = G.cfg, m = c.me || 0; return i === m ? '나' : i < 2 && c.net ? '친구' : i === 1 && c.two ? '2P' : 'CPU' + (c.n > 2 ? ' ' + (i + 1) : ''); };
 let tt = -1, ct;
-function drawHud() { if (G.mode !== 'fight') return; const t = Math.max(0, Math.ceil(G.time)); if (t !== tt) { tt = t; $('time').textContent = t; $('time').style.color = t <= 10 ? '#ff7a5c' : '#fff'; } G.fighters.forEach((f, i) => { const h = hud[i]; if (!h) return; h.hp[0].style.transform = `scaleX(${f.ghost / f.max})`; h.hp[1].style.transform = `scaleX(${Math.max(0, f.hp) / f.max})`; const k = f.limbs.map(l => l.st).join('') + f.alive; if (k !== h.k) { h.k = k; h.lm.forEach((e, j) => e.className = ['', 'b', 'x'][f.limbs[j].st]); h.d.classList.toggle('dead', !f.alive); } }); }
+function drawHud() { if (G.mode !== 'fight') return; const t = Math.max(0, Math.ceil(G.time)); if (t !== tt) { tt = t; $('time').textContent = t; $('time').style.color = t <= 10 ? '#ff7a5c' : '#fff'; } G.fighters.forEach((f, i) => { const h = hud[i]; if (!h) return; h.hp[0].style.setProperty('--v', f.ghost / f.max); h.hp[1].style.setProperty('--v', Math.max(0, f.hp) / f.max); const k = f.limbs.map(l => l.st).join('') + f.alive; if (k !== h.k) { h.k = k; h.lm.forEach((e, j) => e.className = ['', 'b', 'x'][f.limbs[j].st]); h.d.classList.toggle('dead', !f.alive); } }); }
 const who = team => G.cfg.teams ? (team ? '상대 팀' : '우리 팀') : label(team);
 const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, 1500); }, combo = n => { const e = $('combo'); e.textContent = n + '연타!'; e.hidden = false; clearTimeout(ct); ct = setTimeout(() => e.hidden = true, 900); };
 function setupGame() {
