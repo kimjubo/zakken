@@ -349,8 +349,8 @@ class Game {
   // 자동 화질: 초당 45장 아래로 느리면 한 단계씩 낮추고 기억해 둔다
   tune(raw) {
     if (!this.auto || raw > .5 || document.hidden) return; this.fps = (this.fps || .016) * .94 + Math.min(raw, .1) * .06;
-    this.slow = this.fps > 1 / 45 ? (this.slow || 0) + raw : 0; if (this.slow < 1.2 || this.q > 3) return; // 잠깐 끊긴 것은 넘어간다
-    this.slow = 0; this.quality(this.q + (this.fps > 1 / 24 && this.q < 3 ? 2 : 1)); this.fps = .016; this.on.quality && this.on.quality(this.q);
+    this.lag = this.fps > 1 / 45 ? (this.lag || 0) + raw : 0; if (this.lag < 1.2 || this.q > 3) return; // 잠깐 끊긴 것은 넘어간다
+    this.lag = 0; this.quality(this.q + (this.fps > 1 / 24 && this.q < 3 ? 2 : 1)); this.fps = .016; this.on.quality && this.on.quality(this.q);
   }
   resize(w, h, view) { this.sw = w; this.sh = h; this.dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt([2.1, 1.5, 1.05, .75, .45][this.q] * 1e6 / (w * h))); this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.view = view; if (view && this.mode !== 'fight') this.cam.setViewOffset(w, h, w / 2 - (view.x + view.w / 2) * w, h / 2 - (view.y + view.h / 2) * h, w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.snap = true; }
 }

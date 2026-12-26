@@ -1,8 +1,8 @@
 // 화면: 조립대, 전투 표시, 입력
 {
 const $ = i => document.getElementById(i), INK = ['#fff', '#fff', '#14161f', '#fff'];
-const cfg = { gfx: 'auto', mode: '1', stage: 'playground', level: 'normal', two: false, builds: [{ body: 'tissue', arm: 'spring', leg: 'aa' }, { body: 'dcell', arm: 'pencil', leg: 'binder' }, { body: 'duck', arm: 'bolt', leg: 'chop' }, { body: 'can', arm: 'straw', leg: 'spring' }] };
-const load = s => { try { if (!s) return; for (const k of ['mode', 'stage', 'level', 'two', 'gfx']) if (k in s) cfg[k] = s[k]; if (!STAGE_IDS.includes(cfg.stage)) cfg.stage = 'playground'; (s.builds || []).forEach((b, i) => { if (i < 4 && BY[b.body] && BY[b.arm] && BY[b.leg] && weigh(b) <= LIMIT) cfg.builds[i] = b; }); } catch (e) {} };
+const cfg = { mode: '1', stage: 'playground', level: 'normal', two: false, builds: [{ body: 'tissue', arm: 'spring', leg: 'aa' }, { body: 'dcell', arm: 'pencil', leg: 'binder' }, { body: 'duck', arm: 'bolt', leg: 'chop' }, { body: 'can', arm: 'straw', leg: 'spring' }] };
+const load = s => { try { if (!s) return; for (const k of ['mode', 'stage', 'level', 'two']) if (k in s) cfg[k] = s[k]; if (!STAGE_IDS.includes(cfg.stage)) cfg.stage = 'playground'; (s.builds || []).forEach((b, i) => { if (i < 4 && BY[b.body] && BY[b.arm] && BY[b.leg] && weigh(b) <= LIMIT) cfg.builds[i] = b; }); } catch (e) {} };
 try { load(JSON.parse(localStorage.getItem('junk-cfg'))); } catch (e) {}
 const save = () => { try { localStorage.setItem('junk-cfg', JSON.stringify(cfg)); } catch (e) {} };
 let matchId = 0, myPause = false, otherPause = false, tip = null;
@@ -17,13 +17,13 @@ function shots() { // 부품과 스테이지 미리보기를 한 장씩 그려 �
   for (const p of [...BODIES, ...LIMBS]) { const g = new T.Group(); let s; if (BODIES.includes(p)) { g.add(buildBody(p.id).g); s = 2.2; g.rotation.y = -.45; } else { const L = buildLimb(p.id); L.lo.position.y = -L.L / 2; const o = new T.Group(); o.add(L.up, L.lo); o.position.y = L.L / 2; g.add(o); g.rotation.z = .75; g.rotation.y = .2; s = 1.75; } sc.add(g); cam.position.set(0, s * .25, s * 2.05); cam.lookAt(0, 0, 0); R.render(sc, cam); thumbs[p.id] = R.domElement.toDataURL('image/png'); sc.remove(g); }
   R.setSize(320, 200, false); const c2 = new T.PerspectiveCamera(42, 1.6, .1, 220); for (const id of STAGE_IDS) { G.setStage(id); if (id === 'living') G.st.bot.position.set(3, 0, 1); if (id === 'playground') G.st.ball.visible = false; c2.position.set(0, 10, 21); c2.lookAt(0, 2, -4); R.render(G.scene, c2); thumbs[id] = R.domElement.toDataURL('image/jpeg', .85); }
 }
-// 화질: 자동은 느리면 스스로 낮추고, 찾은 단계를 다음 접속에도 쓴다
-function applyGfx() { let q = 1; try { q = clamp(+(localStorage.getItem('junk-q') || 1), 0, 4); } catch (e) {} G.auto = cfg.gfx === 'auto'; G.on.quality = n => { try { localStorage.setItem('junk-q', n); } catch (e) {} }; G.quality(G.auto ? q : cfg.gfx === 'low' ? 4 : 0); }
+// 느리면 스스로 가볍게 그리고, 찾은 단계를 다음 접속에도 쓴다
+function applyGfx() { let q = 1; try { q = clamp(+(localStorage.getItem('junk-q') || 1), 0, 4); } catch (e) {} G.auto = true; G.on.quality = n => { try { localStorage.setItem('junk-q', n); } catch (e) {} }; G.quality(q); }
 const seg = (id, opts, get, set) => { $(id).innerHTML = opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(get()) === v}">${t}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.init(); SFX.ui(); set(b.dataset.v); draw(); }; };
 function draw() {
   save(); if (guest()) slot = 0; const n = count(), B = builds()[slot], s = statsOf(B);
   seg('mode', [['1', '둘이서 1:1'], ['4', '넷이서 난투'], ['2', '2:2 팀전']], () => cfg.mode, v => { cfg.mode = v; if (slot >= count()) { slot = 0; show(); } });
-  seg('level', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']], () => cfg.level, v => cfg.level = v); seg('two', [['false', '컴퓨터'], ['true', '같은 키보드로']], () => cfg.two, v => cfg.two = v === 'true'); seg('gfx', [['auto', '자동'], ['high', '높음'], ['low', '낮음']], () => cfg.gfx, v => { cfg.gfx = v; applyGfx(); }); $('keys2').hidden = !cfg.two || !!Net.role; drawNet();
+  seg('level', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']], () => cfg.level, v => cfg.level = v); seg('two', [['false', '컴퓨터'], ['true', '같은 키보드로']], () => cfg.two, v => cfg.two = v === 'true'); $('keys2').hidden = !cfg.two || !!Net.role; drawNet();
   $('slots').innerHTML = [...Array(n)].map((_, i) => { const c = cfg.mode === '2' ? [0, 0, 1, 1][i] : i; return `<button data-i="${i}" style="--c:${TEAM[i]};--t:${INK[i]}" aria-pressed="${i === slot}">${i ? (i === 1 && hostNet() ? '친구' : i === 1 && cfg.two ? '2P' : 'CPU ' + (i + 1)) : '나'}${cfg.mode === '2' ? ['', ' · 우리 편', ' · 상대', ' · 상대'][i] : ''}<small>${BY[builds()[i].body].name}</small></button>`; }).join('');
   $('kinds').innerHTML = [['body', '몸통', 1], ['arm', '팔', 2], ['leg', '다리', 2]].map(([k, t, m]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}<b>${BY[B[k]].name}</b></button>`).join('');
   const L = kind === 'body' ? BODIES : LIMBS, m = kind === 'body' ? 1 : 2;
