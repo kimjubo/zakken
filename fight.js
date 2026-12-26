@@ -29,7 +29,7 @@ function rigidGround(o, floor, e, mu) {
 class Prop {
   constructor(game, kind, pos, limb) {
     const d = kind ? JUNK[kind] : limb.def, S = kind && d.big ? 2 : 1; this.big = S > 1; this.game = game; this.kind = kind; this.uid = Prop.n = (Prop.n || 0) + 1; this.name = d.name; this.g = d.g; this.mat = d.mat; this.hp = kind ? d.hp : 5; this.h = kind ? V(...d.h).multiplyScalar(S) : V(.15, limb.L / 2, .15); this.ball = d.ball; this.obj = new T.Group();
-    if (kind) { const f = new T.Group(); d.make(f); f.scale.setScalar(S); this.obj.add(f); } else { const f = new T.Group(); f.rotation.x = Math.PI; limb.up.position.set(0, limb.L / 2, 0); limb.up.quaternion.identity(); limb.up.scale.set(limb.th, 1, limb.th); limb.lo.position.set(0, 0, 0); limb.lo.quaternion.set(0, 0, limb.k1 * .4, 1).normalize(); limb.lo.scale.set(limb.th, 1, limb.th); f.add(limb.up, limb.lo); this.obj.add(f); }
+    if (kind) { const f = new T.Group(); d.make(f); fuse(f); f.scale.setScalar(S); this.obj.add(f); } else { const f = new T.Group(); f.rotation.x = Math.PI; limb.up.position.set(0, limb.L / 2, 0); limb.up.quaternion.identity(); limb.up.scale.set(limb.th, 1, limb.th); limb.lo.position.set(0, 0, 0); limb.lo.quaternion.set(0, 0, limb.k1 * .4, 1).normalize(); limb.lo.scale.set(limb.th, 1, limb.th); f.add(limb.up, limb.lo); this.obj.add(f); }
     game.world.add(this.obj); this.pos = pos.clone(); this.vel = V(); this.q = new T.Quaternion().setFromEuler(new T.Euler(rnd(6), rnd(6), rnd(6))); this.w = V(rnd(-4, 4), rnd(-4, 4), rnd(-4, 4)); this.hot = 0; this.age = 0;
   }
   step(dt) {
@@ -276,8 +276,8 @@ class AI {
 // ---------- 게임 ----------
 class Game {
   constructor(canvas) {
-    const low = matchMedia('(pointer:coarse)').matches; this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; const R = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; this.dpr = Math.min(devicePixelRatio || 1, low ? 1.5 : 2); R.setPixelRatio(this.dpr);
-    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(40, 1, .1, 220); this.world = new T.Group(); this.scene.add(this.world); this.sun = new T.DirectionalLight('#fff', 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048); const c = this.sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.far = 60; this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .03; this.hemi = new T.HemisphereLight('#fff', '#888', .7); this.scene.add(this.sun, this.sun.target, this.hemi);
+    const low = matchMedia('(pointer:coarse)').matches; this.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; const R = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); R.outputEncoding = T.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false; this.dpr = 1; this.q = 0; this.frame = 0;
+    this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(40, 1, .1, 220); this.world = new T.Group(); this.scene.add(this.world); this.sun = new T.DirectionalLight('#fff', 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(low ? 1024 : 1536, low ? 1024 : 1536); this.sun.shadow.radius = 1.6; const c = this.sun.shadow.camera; c.left = c.bottom = -17; c.right = c.top = 17; c.far = 60; this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .03; this.hemi = new T.HemisphereLight('#fff', '#888', .7); this.scene.add(this.sun, this.sun.target, this.hemi);
     const es = new T.Scene(), pm = new T.PMREMGenerator(R); es.add(new T.Mesh(new T.BoxGeometry(20, 20, 20), new T.MeshBasicMaterial({ color: '#8b93a0', side: T.BackSide }))); for (const [x, y, z, s, k] of [[0, 9, 0, 8, 5], [-9, 2, 3, 5, 3], [9, 3, -2, 4, 3], [0, 2, 9, 5, 2]]) { const m = new T.Mesh(new T.BoxGeometry(s, s * .5, s), new T.MeshBasicMaterial({ color: new T.Color(k, k, k) })); m.position.set(x, y, z); es.add(m); } this.scene.environment = pm.fromScene(es, .03).texture;
     this.fx = new FX(this.scene); this.cache = {}; this.fighters = []; this.props = []; this.floor = this.floor.bind(this); this.shake = this.stop = 0; this.camYaw = 0; this.camP = V(0, 6, 14); this.camL = V(0, 1, 0); this.slow = 1; this.on = {}; this.input = [{}, {}];
   }
@@ -297,7 +297,7 @@ class Game {
   foes(a, b) { return a.team !== b.team; }
   nearest(f, max) { let r = null, b = max; for (const o of this.fighters) if (o !== f && o.alive && this.foes(f, o)) { const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z); if (d < b) { b = d; r = o; } } return r; }
   setStage(id) {
-    if (this.stage) this.scene.remove(this.cache[this.stage.id].g); const S = STAGES[id]; S.id = id; if (!this.cache[id]) { const g = new T.Group(), s = {}; S.build(g, s); this.cache[id] = { g, s }; } this.scene.add(this.cache[id].g); this.stage = S; this.st = this.cache[id].s; const [c, i, p] = S.sun; this.sun.color.set(c); this.sun.intensity = i * .43; this.sun.position.set(...p).multiplyScalar(1.6); this.hemi.color.set(S.hemi[0]); this.hemi.groundColor.set(S.hemi[1]); this.hemi.intensity = S.hemi[2] * .62; { const c = this.sun.shadow.camera, h = S.half || 17; c.left = c.bottom = -h; c.right = c.top = h; c.updateProjectionMatrix(); } this.scene.fog = new T.Fog(S.fog[0], S.fog[1], S.fog[2]); this.scene.background = new T.Color(S.fog[0]); S.reset && S.reset(this.st);
+    if (this.stage) this.scene.remove(this.cache[this.stage.id].g); const S = STAGES[id]; S.id = id; if (!this.cache[id]) { const g = new T.Group(), s = {}; S.build(g, s); fuse(g, new Set(Object.values(s).flat().filter(o => o && o.isObject3D))); if (id !== 'bench') g.traverse(o => { if (o.isMesh) o.updateMatrix(); }); this.cache[id] = { g, s }; } this.scene.add(this.cache[id].g); this.stage = S; this.st = this.cache[id].s; const [c, i, p] = S.sun; this.sun.color.set(c); this.sun.intensity = i * .43; this.sun.position.set(...p).multiplyScalar(1.6); this.hemi.color.set(S.hemi[0]); this.hemi.groundColor.set(S.hemi[1]); this.hemi.intensity = S.hemi[2] * .62; { const c = this.sun.shadow.camera, h = S.half || 17; c.left = c.bottom = -h; c.right = c.top = h; c.updateProjectionMatrix(); } this.scene.fog = new T.Fog(S.fog[0], S.fog[1], S.fog[2]); this.scene.background = new T.Color(S.fog[0]); S.reset && S.reset(this.st);
   }
   clear() { this.fighters.forEach(f => f.dispose()); this.props.forEach(p => { p.holder = null; p.remove(); }); this.fighters = []; this.props = []; }
   bench(build, slot) { const keep = this.mode === 'bench' && this.fighters[0]; const y = keep ? keep.yaw : .35; this.clear(); if (this.mode !== 'bench') this.setStage('bench'); this.mode = 'bench'; this.live = false; const f = new Fighter(this, build, slot, slot, V(), y); f.pos.y += keep ? .5 : 1.6; f.grounded = false; this.fighters = [f]; this.benchT = 1.2; this.slow = 1; }
@@ -331,7 +331,7 @@ class Game {
   }
   update(real) {
     if (this.stage && !this.paused) { if (this.cfg && this.cfg.guest && this.mode === 'fight') { this.stop = 0; Net.puppet(real); } else if (this.stop > 0) this.stop -= real; else { this.acc = Math.min(.3, (this.acc || 0) + real * this.slow); while (this.acc >= 1 / 120) { this.step(1 / 120); this.acc -= 1 / 120; if (this.stop > 0) break; } } const d = this.stop > 0 ? 0 : real * this.slow; this.fighters.forEach(f => { if (f.state !== 'out') f.pose(d); f.ghost += (Math.max(0, f.hp) - f.ghost) * Math.min(1, real * 3); }); this.props.forEach(p => p.draw()); this.fx.update(d, this.floor); }
-    this.camera(real); this.r.render(this.scene, this.cam);
+    this.camera(real); if (this.frame++ % (this.q > 1 ? 3 : 2) === 0) this.r.shadowMap.needsUpdate = true; this.r.render(this.scene, this.cam);
   }
   camera(dt) {
     const a = this.cam.aspect, t = Math.tan(this.cam.fov * Math.PI / 360), k = this.snap ? 1 : 1 - Math.exp(-dt * 3.2); this.snap = false; let L, P;
@@ -340,10 +340,17 @@ class Game {
     else { const F = this.fighters.filter(f => f.state !== 'out' && (f.alive || this.over)); const c = V(); let sp = 0; F.forEach(f => c.add(f.pos)); c.multiplyScalar(1 / Math.max(1, F.length)); F.forEach(f => sp = Math.max(sp, Math.hypot(f.pos.x - c.x, (f.pos.z - c.z) * (a < 1 ? 1 : 1.25)))); if (F.length === 2) { const d = _a.copy(F[1].pos).sub(F[0].pos); if (Math.hypot(d.x, d.z) > 1.2) { let y = Math.atan2(-d.z, d.x); if (Math.cos(y) < 0) y += Math.PI; y = Math.atan2(Math.sin(y), Math.cos(y)); this.camYaw += angDiff(clamp(y, -.75, .75), this.camYaw) * Math.min(1, dt * 1.1); } } else this.camYaw *= 1 - Math.min(1, dt); let D = clamp((sp + (a < 1 ? 1.5 : 2.5)) / (t * Math.min(a, 1.7)), a < 1 ? 11 : 8.6, a < 1 ? 27 : 25); if (this.over && this.focus && this.focus.state !== 'out') { c.lerp(this.focus.pos, .45); D *= .74; } const lift = a < 1 ? .5 : .33; L = V(c.x, clamp(c.y * .7 + .4, .6, 5) - (a < 1 ? D * .05 : 0), c.z); P = V(c.x + Math.sin(this.camYaw) * D, L.y + D * lift, c.z + Math.cos(this.camYaw) * D); }
     this.camP.lerp(P, k); this.camL.lerp(L, k); this.cam.position.copy(this.camP); if (this.shake > .002) { const s = this.calm ? 0 : this.shake; this.cam.position.add(_a.set(rnd(-s, s), rnd(-s, s), 0)); this.shake *= Math.exp(-dt * 9); } this.cam.lookAt(this.camL);
   }
-  // 화면이 버벅이면 해상도와 그림자를 단계적으로 낮춘다
-  tune(raw) {
-    if (raw > .5 || document.hidden) return; this.fps = (this.fps || .016) * .95 + raw * .05; this.tn = (this.tn || 0) + raw; if (this.tn < 1.5 || this.fps < 1 / 42 || (this.q || 0) > 3) return; this.tn = 0; this.fps = .016; this.q = (this.q || 0) + 1; const R = this.r;
-    if (this.q === 1) this.dpr = Math.min(this.dpr, 1.25); else if (this.q === 2) { this.dpr = Math.min(this.dpr, 1); this.sun.shadow.mapSize.set(1024, 1024); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } } else if (this.q === 3) this.sun.castShadow = false; else this.dpr = .7; R.setPixelRatio(this.dpr);
+  // 화질 단계 0(좋음)~4(가벼움). 픽셀 수 상한, 그림자, 재질을 바꾼다
+  quality(q) {
+    this.q = q; const low = q > 2; this.sun.castShadow = q < 3; const z = q > 1 ? 1024 : 1536, sh = this.sun.shadow; if (sh.mapSize.x > z) { sh.mapSize.set(z, z); if (sh.map) { sh.map.dispose(); sh.map = null; } } this.r.shadowMap.needsUpdate = true;
+    if (low !== GFX.low) { GFX.low = low; const f = m => low ? cheap(m) : m.userData.full || m, go = r => r.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); }); go(this.scene); for (const k in this.cache) go(this.cache[k].g); }
+    this.resize(this.sw || innerWidth, this.sh || innerHeight, this.view);
   }
-  resize(w, h, view) { this.r.setSize(w, h, false); this.cam.aspect = w / h; this.view = view; if (view && this.mode !== 'fight') this.cam.setViewOffset(w, h, w / 2 - (view.x + view.w / 2) * w, h / 2 - (view.y + view.h / 2) * h, w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.snap = true; }
+  // 자동 화질: 초당 45장 아래로 느리면 한 단계씩 낮추고 기억해 둔다
+  tune(raw) {
+    if (!this.auto || raw > .5 || document.hidden) return; this.fps = (this.fps || .016) * .94 + Math.min(raw, .1) * .06;
+    this.slow = this.fps > 1 / 45 ? (this.slow || 0) + raw : 0; if (this.slow < 1.2 || this.q > 3) return; // 잠깐 끊긴 것은 넘어간다
+    this.slow = 0; this.quality(this.q + (this.fps > 1 / 24 && this.q < 3 ? 2 : 1)); this.fps = .016; this.on.quality && this.on.quality(this.q);
+  }
+  resize(w, h, view) { this.sw = w; this.sh = h; this.dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt([2.1, 1.5, 1.05, .75, .45][this.q] * 1e6 / (w * h))); this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.view = view; if (view && this.mode !== 'fight') this.cam.setViewOffset(w, h, w / 2 - (view.x + view.w / 2) * w, h / 2 - (view.y + view.h / 2) * h, w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.snap = true; }
 }

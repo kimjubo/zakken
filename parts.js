@@ -60,12 +60,30 @@ function ctex(w, h, draw, rep) {
   if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
   return t;
 }
-const matCache = {};
+const matCache = {}, GFX = { low: false }, lowMats = new WeakMap();
+// 저화질에서 쓰는 가벼운 재질
+function cheap(m) { if (!m.isMeshStandardMaterial) return m; let l = lowMats.get(m); if (!l) { l = new T.MeshLambertMaterial({ color: m.color, map: m.map, side: m.side, transparent: m.transparent, opacity: m.opacity, flatShading: m.flatShading, vertexColors: m.vertexColors }); l.userData.full = m; lowMats.set(m, l); } return l; }
 function M(color, rough = .75, metal = 0, map = null, extra = {}) {
   const key = map ? null : [color, rough, metal, JSON.stringify(extra)].join();
-  if (key && matCache[key]) return matCache[key];
+  if (key && matCache[key]) return GFX.low ? cheap(matCache[key]) : matCache[key];
   const m = new T.MeshStandardMaterial({ color, roughness: rough, metalness: metal, map, envMapIntensity: metal > .5 ? 1 : .32, ...extra });
-  if (key) matCache[key] = m; return m;
+  if (key) matCache[key] = m; return GFX.low ? cheap(m) : m;
+}
+// 움직이지 않는 조각들을 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄인다. 단색은 정점 색으로 바꿔 더 크게 묶는다
+function fuse(root, keep = new Set()) {
+  root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), B = new Map(), gone = [], mx = new T.Matrix4(), nm = new T.Matrix3(), v = V();
+  (function walk(o) {
+    if (keep.has(o)) return; for (const c of o.children) walk(c); const g = o.geometry; if (!o.isMesh || o.isInstancedMesh || !g.attributes.normal || !g.attributes.uv) return; const L = [].concat(o.material).map(m => m.userData.full || m); if (L.some(m => !m.isMeshStandardMaterial || m.transparent)) return;
+    mx.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(mx); const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, I = g.index, n = I ? I.count : P.count;
+    for (const r of Array.isArray(o.material) ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]) {
+      const m = L[r.materialIndex], mt = m.metalness > .5, ro = Math.round(m.roughness * 4) / 4, key = (m.map ? m.uuid : [mt, ro, m.side, m.flatShading].join()) + o.castShadow; let b = B.get(key); if (!b) B.set(key, b = { p: [], n: [], u: [], c: [], i: [], cast: o.castShadow, m: m.map ? m : M('#fff', ro, mt ? .85 : 0, null, { vertexColors: true, side: m.side, flatShading: m.flatShading }), map: !!m.map });
+      const at = new Map(); for (let k = r.start; k < Math.min(n, r.start + r.count); k++) { const j = I ? I.getX(k) : k; let t = at.get(j); if (t === undefined) { t = b.p.length / 3; at.set(j, t); v.fromBufferAttribute(P, j).applyMatrix4(mx); b.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, j).applyMatrix3(nm).normalize(); b.n.push(v.x, v.y, v.z); b.u.push(U.getX(j), U.getY(j)); if (!b.map) b.c.push(m.color.r, m.color.g, m.color.b); } b.i.push(t); }
+    }
+    gone.push(o);
+  })(root);
+  for (const o of gone) if (o !== root) o.parent.remove(o);
+  for (const b of B.values()) { const g = new T.BufferGeometry(), f = (k, a, n) => g.setAttribute(k, new T.Float32BufferAttribute(a, n)); f('position', b.p, 3); f('normal', b.n, 3); f('uv', b.u, 2); if (!b.map) f('color', b.c, 3); g.setIndex(b.i); const o = mesh(g, GFX.low ? cheap(b.m) : b.m); o.castShadow = b.cast; o.matrixAutoUpdate = false; root.add(o); }
+  return root;
 }
 function mesh(geo, mat, x = 0, y = 0, z = 0) {
   const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m;
@@ -138,12 +156,14 @@ function buildBody(id) {
     const neck = mesh(cyl(.09, .12, .5, 12, 5), steel(), 0, -.3, .02); g.add(neck);
     g.add(mesh(box(.28, .62, .09, 5), steel(), 0, -.72, 0)); eye = [.5, .06, .17, .19]; sh = [.17, -.22]; hip = [.17, -.92];
   } else if (id === 'cube') {
-    h = [.6, .6, .6]; const C = ['#e2231a', '#ff8a1a', '#ffffff', '#ffd61f', '#1f9d4d', '#1f4fd8'], blk = M('#141416', .5);
-    const stk = C.map(c => tex('stk' + c, () => ctex(64, 64, x => { x.fillStyle = '#141416'; x.fillRect(0, 0, 64, 64); x.fillStyle = c; x.beginPath(); x.roundRect ? x.roundRect(6, 6, 52, 52, 9) : x.rect(6, 6, 52, 52); x.fill(); })));
-    const mats = stk.map((t, i) => matCache['stk' + i] || (matCache['stk' + i] = M('#fff', .4, 0, t)));
+    h = [.6, .6, .6]; const C = ['#e2231a', '#ff8a1a', '#ffffff', '#ffd61f', '#1f9d4d', '#1f4fd8'];
+    // 여섯 색 스티커와 검은 면을 그림 한 장에 모아 조각마다 한 번에 그린다
+    const at = tex('cubeAtlas', () => ctex(512, 64, x => { x.fillStyle = '#141416'; x.fillRect(0, 0, 512, 64); C.forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.roundRect ? x.roundRect(i * 64 + 6, 6, 52, 52, 9) : x.rect(i * 64 + 6, 6, 52, 52); x.fill(); }); }));
+    const cm = matCache.cube || (matCache.cube = M('#fff', .4, 0, at)), cmat = GFX.low ? cheap(cm.userData.full || cm) : cm.userData.full || cm;
     for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) {
-      if (!x && !y && !z) continue; const f = () => mats[Math.floor(Math.random() * 6)];
-      g.add(mesh(box(.39, .39, .39), [x > 0 ? f() : blk, x < 0 ? f() : blk, y > 0 ? f() : blk, y < 0 ? f() : blk, z > 0 ? f() : blk, z < 0 ? f() : blk], x * .4, y * .4, z * .4));
+      if (!x && !y && !z) continue; const b = box(.39, .39, .39), U = b.attributes.uv; b.clearGroups();
+      [x > 0, x < 0, y > 0, y < 0, z > 0, z < 0].forEach((on, f) => { const k = on ? Math.floor(Math.random() * 6) : 6; for (let i = f * 4; i < f * 4 + 4; i++) U.setX(i, (k + .02 + U.getX(i) * .96) / 8); });
+      g.add(mesh(b, cmat, x * .4, y * .4, z * .4));
     }
     eye = [.2, .61, .2, .22];
   } else if (id === 'dcell') {
@@ -210,7 +230,7 @@ function buildLimb(id) {
     for (let i = 0; i < 9; i++) { const r = mesh(new T.TorusGeometry(.108, .018, 5, 16), s, 0, -H * (i + .5) / 9, 0); r.rotation.x = 1.45; up.add(r); }
     lo.add(mesh(cyl(.115, .115, H * .8, 16), s, 0, -H * .4, 0), mesh(cyl(.25, .25, .2, 6), s, 0, -H * .86, 0));
   }
-  const th = BY[id].th; up.scale.set(th, 1, th); lo.scale.set(th, 1, th); return { up, lo, L, th };
+  fuse(up); fuse(lo); const th = BY[id].th; up.scale.set(th, 1, th); lo.scale.set(th, 1, th); return { up, lo, L, th };
 }
 
 // ---------- 스테이지 잡동사니 ---------- long: 손잡이에서 끝까지
