@@ -81,9 +81,9 @@ const Net = (() => {
   N.lost = why => { const m = N.match; N.leave(); H.notice(why, m); };
   N.present = () => N.role === 'host' && (N.match ? active() : seats).length > 0;
   // ---- 초대한 쪽 ----
-  N.round = (c, rn, wins, id) => { N.match = true; ev = []; meta = { k: id * 10 + rn, st: c.stage, n: c.n, tm: c.teams ? 1 : 0, b: c.builds.slice(0, c.n).map(b => [b.body, b.arm, b.leg]), rn, h: mask(), w: [...wins] }; G.input.forEach((o, i) => { if (i) o.x = o.z = o.guard = o.duck = 0; }); send(); };
+  N.round = (c, rn, wins, id) => { N.match = true; ev = []; meta = { k: id * 100 + rn, st: c.stage, n: c.n, tm: c.teams ? 1 : 0, b: c.builds.slice(0, c.n).map(b => [b.body, b.arm, b.leg]), rn, h: mask(), w: [...wins] }; G.input.forEach((o, i) => { if (i) o.x = o.z = o.guard = o.duck = 0; }); send(); };
   N.end = team => { if (meta) { meta.w = H.wins(); meta.end = team; send(); } };
-  N.close = () => { if (N.role === 'host' && N.match) { N.match = false; meta = null; seats = seats.filter(s => !s.left); seats.forEach(s => s.out = false); N.ready = seats.length > 0 && seats.every(s => s.ready); put({ m: null, s: null }); } else if (N.role === 'guest') { N.match = false; left = Math.floor(key / 10); N.ready = false; put({ r: 0, gp: 0 }); } };
+  N.close = () => { if (N.role === 'host' && N.match) { N.match = false; meta = null; seats = seats.filter(s => !s.left); seats.forEach(s => s.out = false); N.ready = seats.length > 0 && seats.every(s => s.ready); put({ m: null, s: null }); } else if (N.role === 'guest') { N.match = false; left = Math.floor(key / 100); N.ready = false; put({ r: 0, gp: 0 }); } };
   N.pause = v => { if (N.role === 'guest') put({ gp: v ? 1 : 0 }); else send(); };
   function send() {
     if (!meta) return; const now = performance.now(), F = G.mode === 'fight' ? G.fighters : [], q3 = (a, k = 100) => a.map(x => Math.round(x * k));
@@ -97,9 +97,9 @@ const Net = (() => {
   // ---- 참가한 쪽 ----
   function follow(q, y) {
     const m = q.m; if (!m || typeof m !== 'object') { if (N.match) { N.match = false; N.ready = false; put({ r: 0, gp: 0 }); H.back(); } return; }
-    const k = num(m.k, 1e12), hm = num(m.h, 15) | 0; if (N.ready && y > 0 && hm >> y & 1 && k !== key && Math.floor(k / 10) !== left) {
+    const k = num(m.k, 1e12), hm = num(m.h, 15) | 0; if (N.ready && y > 0 && hm >> y & 1 && k !== key && Math.floor(k / 100) !== left) {
       const n = m.n === 4 ? 4 : 2, B = (Array.isArray(m.b) ? m.b : []).slice(0, n).map(b => okBuild(b && { body: b[0], arm: b[1], leg: b[2] })); if (B.length !== n || B.some(b => !b) || !STAGE_IDS.includes(m.st)) return;
-      key = k; ended = 0; my = y; N.mk = hm; map.clear(); snap = null; N.match = true; heard = performance.now(); H.guestRound({ n, teams: !!m.tm, stage: m.st, builds: B, two: false, net: 1, me: y, hum: humOf(hm), guest: 1, level: 'normal' }, num(m.rn, 9), wins(m.w));
+      key = k; ended = 0; my = y; N.mk = hm; map.clear(); snap = null; N.match = true; heard = performance.now(); H.guestRound({ n, teams: !!m.tm, stage: m.st, builds: B, two: false, net: 1, me: y, hum: humOf(hm), guest: 1, level: 'normal' }, num(m.rn, 99), wins(m.w));
     }
     if (N.match && k === key) { if (hm !== N.mk) { N.mk = hm; H.hum(humOf(hm)); } const s = q.s; if (s && typeof s === 'object' && Array.isArray(s.f)) { if (s !== snap) heard = performance.now(); snap = s; G.time = num(s.t); G.live = !!s.l; H.pause(!!(num(s.p, 15) & ~(1 << my))); events(s.e); } if (m.end !== undefined && !ended) { ended = 1; H.guestEnd(num(m.end, 3), wins(m.w)); } }
   }

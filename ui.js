@@ -86,10 +86,13 @@ function startMatch() {
   if (Net.role === 'host') { Net.regroup(); if (!hostNet() || !Net.ready) { menu(); return note('친구가 준비완료를 누르면 시작할 수 있습니다.'); } matchId = Math.floor(Date.now() / 1000) % 1e8; } wins = [0, 0, 0, 0]; rn = 1; enter(cfg.stage); round();
 }
 $('go').onclick = () => { if (guest()) { SFX.init(); SFX.ui(); return Net.setReady(!Net.ready, cfg.builds[0]); } startMatch(); };
+// 어느 모드든 먼저 두 라운드를 이겨야 끝난다. 무승부는 세지 않고 다시 싸운다
+const NEED = 2, sides = () => G.cfg.teams ? 2 : G.cfg.n, stars = t => '★'.repeat(Math.min(NEED, wins[t])) + '☆'.repeat(Math.max(0, NEED - wins[t]));
+const lastRound = () => wins.slice(0, sides()).every(w => w === NEED - 1), drawWins = () => hud.forEach((h, i) => { h.d.querySelector('.win').textContent = stars(G.fighters[i].team); });
 // 라운드 문구. 친구 화면에도 같은 신호를 보내고, 문장은 각자 자기 기준으로 만든다
 function say(k, a, b) {
   if (hostNet() && Net.match) Net.push('M', k, a === undefined ? 0 : a, b === undefined ? 0 : b);
-  if (k === 'R') msg(a >= 3 ? '마지막 라운드' : `라운드 ${a}`, STAGES[G.cfg.stage].name + ': ' + STAGES[G.cfg.stage].note); else if (k === 'F') msg('싸워!', '', '#ffd23c'); else if (k === 'C') msg(''); else if (k === 'E') msg(['K.O.', '장외!', '시간 종료'][a] || 'K.O.', b < 0 ? '무승부' : `${who(b)} 라운드 승리`, '#ff6a4d');
+  if (k === 'R') msg(lastRound() ? '마지막 라운드' : `라운드 ${a}`, STAGES[G.cfg.stage].name + ': ' + STAGES[G.cfg.stage].note); else if (k === 'F') msg('싸워!', '', '#ffd23c'); else if (k === 'C') msg(''); else if (k === 'E') { if (guest() && b >= 0) wins[b]++; drawWins(); msg(['K.O.', '장외!', '시간 종료'][a] || 'K.O.', b < 0 ? '무승부' : `${who(b)} 라운드 승리`, '#ff6a4d'); }
 }
 function guestRound(c, r, w) { stopTimers(); if (r === 1 || screen !== 'fight') enter(c.stage); else { $('end').hidden = true; $('hud').hidden = false; } rn = r; wins = w; $('msg').style.opacity = 1; G.paused = false; G.round(c); buildHud(); layout(); }
 function round() {
@@ -97,7 +100,7 @@ function round() {
   say('R', rn); SFX.bell(); later(() => { say('F'); G.live = true; SFX.bell(); }, 1500); later(() => say('C'), 2200);
 }
 function buildHud() {
-  const F = G.fighters, teams = G.cfg.teams; $('L').innerHTML = $('R').innerHTML = ''; hud = F.map((f, i) => { const d = document.createElement('div'); d.className = 'f'; d.style.cssText = `--c:${TEAM[i]};--t:${INK[i]}`; d.innerHTML = `<div class="nm"><em>${label(i)}</em><s>${f.name} ${f.s.W}g</s><span class="win">${'★'.repeat(wins[f.team])}</span></div><div class="hp"><i></i><i></i></div><div class="lm"><i>팔</i><i>팔</i><i>발</i><i>발</i></div>`; $(teams ? (i < 2 ? 'L' : 'R') : i % 2 ? 'R' : 'L').append(d); return { d, hp: d.querySelectorAll('.hp i'), lm: d.querySelectorAll('.lm i'), k: '' }; });
+  const F = G.fighters, teams = G.cfg.teams; $('L').innerHTML = $('R').innerHTML = ''; hud = F.map((f, i) => { const d = document.createElement('div'); d.className = 'f'; d.style.cssText = `--c:${TEAM[i]};--t:${INK[i]}`; d.innerHTML = `<div class="nm"><em>${label(i)}</em><s>${f.name} ${f.s.W}g</s><span class="win">${stars(f.team)}</span></div><div class="hp"><i></i><i></i></div><div class="lm"><i>팔</i><i>팔</i><i>발</i><i>발</i></div>`; $(teams ? (i < 2 ? 'L' : 'R') : i % 2 ? 'R' : 'L').append(d); return { d, hp: d.querySelectorAll('.hp i'), lm: d.querySelectorAll('.lm i'), k: '' }; });
 }
 const label = i => { const c = G.cfg, m = c.me || 0; return i === m ? '나' : c.net && c.hum.includes(i) ? pal(i, c.hum.length > 2) : i === 1 && c.two ? '2P' : 'CPU' + (c.n > 2 ? ' ' + (i + 1) : ''); };
 let tt = -1, ct;
@@ -109,7 +112,7 @@ function setupGame() {
   G.on.demo = n => { if (dk) [...$('dk').children].forEach((e, i) => e.classList.toggle('on', dk === 'D' ? n > 0 : i < n)); };
   G.on.combo = f => { if (!f.human || G.mode !== 'fight') return; if (G.cfg.net && f.pad) Net.push('c', f.combo, f.pad); else combo(f.combo); };
   G.on.end = (team, why) => {
-    stopTimers(); if (team >= 0) wins[team]++; say('E', ['K.O.', '장외!', '시간 종료'].indexOf(why), team); later(() => G.slow = 1, 1500); const done = team >= 0 && wins[team] >= 2 || rn >= 7;
+    stopTimers(); if (team >= 0) wins[team]++; say('E', ['K.O.', '장외!', '시간 종료'].indexOf(why), team); later(() => G.slow = 1, 1500); const done = team >= 0 && wins[team] >= NEED ;
     later(() => { if (!done) { rn++; return round(); } say('C'); const w = wins.indexOf(Math.max(...wins)); if (hostNet()) Net.end(w); showWin(w); }, 3300);
   };
 }
