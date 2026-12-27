@@ -2,7 +2,7 @@
 {
 const $ = i => document.getElementById(i), INK = ['#fff', '#fff', '#14161f', '#fff'];
 const cfg = { mode: '1', stage: 'playground', level: 'normal', two: false, builds: [{ body: 'tissue', arm: 'spring', leg: 'aa' }, { body: 'dcell', arm: 'pencil', leg: 'binder' }, { body: 'duck', arm: 'bolt', leg: 'chop' }, { body: 'can', arm: 'straw', leg: 'spring' }] };
-const load = s => { try { if (!s) return; for (const k of ['mode', 'stage', 'level', 'two']) if (k in s) cfg[k] = s[k]; if (!STAGE_IDS.includes(cfg.stage)) cfg.stage = 'playground'; (s.builds || []).forEach((b, i) => { if (i < 4 && BY[b.body] && BY[b.arm] && BY[b.leg] && weigh(b) <= LIMIT) cfg.builds[i] = b; }); } catch (e) {} };
+const load = s => { try { if (!s) return; for (const k of ['mode', 'stage', 'level', 'two']) if (k in s) cfg[k] = s[k]; if (!STAGE_IDS.includes(cfg.stage)) cfg.stage = 'playground'; if (!LEVEL[cfg.level]) cfg.level = 'normal'; (s.builds || []).forEach((b, i) => { if (i < 4 && BY[b.body] && BY[b.arm] && BY[b.leg] && weigh(b) <= LIMIT) cfg.builds[i] = b; }); } catch (e) {} };
 try { load(JSON.parse(localStorage.getItem('junk-cfg'))); } catch (e) {}
 const save = () => { try { localStorage.setItem('junk-cfg', JSON.stringify(cfg)); } catch (e) {} };
 let matchId = 0, myPause = false, otherPause = false, tip = null;
@@ -23,7 +23,7 @@ const seg = (id, opts, get, set) => { $(id).innerHTML = opts.map(([v, t]) => `<b
 function draw() {
   save(); if (guest()) slot = 0; const n = count(), B = builds()[slot], s = statsOf(B);
   seg('mode', [['1', '둘이서 1:1'], ['4', '넷이서 난투'], ['2', '2:2 팀전']], () => cfg.mode, v => { if (v === '1' && Net.count() > 1) return note('친구가 둘 이상이면 1:1은 고를 수 없습니다.'); cfg.mode = v; Net.select(cfg.stage); if (slot >= count()) { slot = 0; show(); } });
-  seg('level', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']], () => cfg.level, v => cfg.level = v); seg('two', [['false', '컴퓨터'], ['true', '같은 키보드로']], () => cfg.two, v => cfg.two = v === 'true'); drawNet(); drawKeys();
+  seg('level', [['normal', '보통'], ['hard', '어려움'], ['pro', '고수']], () => cfg.level, v => cfg.level = v); seg('two', [['false', '컴퓨터'], ['true', '같은 키보드로']], () => cfg.two, v => cfg.two = v === 'true'); drawNet(); drawKeys();
   $('slots').innerHTML = [...Array(n)].map((_, i) => { const c = cfg.mode === '2' ? [0, 0, 1, 1][i] : i; return `<button data-i="${i}" style="--c:${TEAM[i]};--t:${INK[i]}" aria-pressed="${i === slot}">${i ? (Net.seat(i) ? pal(i, Net.count() > 1) : i === 1 && cfg.two ? '2P' : 'CPU ' + (i + 1)) : '나'}${cfg.mode === '2' ? ['', ' · 우리 편', ' · 상대', ' · 상대'][i] : ''}<small>${BY[builds()[i].body].name}</small></button>`; }).join('');
   $('kinds').innerHTML = [['body', '몸통', 1], ['arm', '팔', 2], ['leg', '다리', 2]].map(([k, t, m]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}<b>${BY[B[k]].name}</b></button>`).join('');
   const L = kind === 'body' ? BODIES : LIMBS, m = kind === 'body' ? 1 : 2;

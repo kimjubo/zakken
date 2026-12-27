@@ -1,5 +1,6 @@
 // 격투 엔진: 강체 몸통 + 스프링으로 따라오는 손발 + 부위 파손
 const SQUASH = 1.2, KICK_OUT = .1; // 찌그러짐 배율, 강한 킥에 맞았을 때 장외 확률
+const DOWN_HITS = 2; // 바닥에 쓰러진 뒤 일어날 때까지 맞을 수 있는 횟수
 const DRAG = .3; // 무거운 물건에 끌려가는 세기
 const FULL = .85, POWER = 2.3;   // 기를 다 모으는 시간(초), 강한 공격 배율
 const G_BODY = 19, G_PROP = 22, DOWN = V(0, -1, 0), UP = V(0, 1, 0);
@@ -157,8 +158,8 @@ class Fighter {
     const fl = g.floor(this.pos.x, this.pos.z), rigid = this.state === 'tumble' || this.state === 'ko';
     if (rigid) {
       this.vel.y -= G_BODY * dt; this.pos.addScaledVector(this.vel, dt); spin(this.q, this.w, dt); const vy = this.vel.y, e = this.def.bounce || .3, n = rigidGround(this, g.floor, e, .5);
-      if (n) { if (vy < -5) { SFX.land(.7); g.jolt(.12, this.owner); g.fx.scraps(_a.copy(this.pos).setY(fl + .1), g.stage.dust || ['#fff', '#e8d6b0'], 5, 3); } this.air += dt; this.vel.multiplyScalar(1 - 1.6 * dt); this.w.multiplyScalar(1 - 3 * dt); }
-      if (this.state === 'tumble' && n && this.air > .12 && (take('jump') || this.air > (this.def.bounce ? .38 : .62) && this.vel.length() < 2.6 || this.air > 1.3)) { this.state = 'getup'; this.t = 0; this.inv = .75; this.grounded = true; this.vel.y = 2; this.airHits = 0; }
+      if (this.safe) this.inv = Math.max(this.inv, .1); if (n) { if (this.state === 'tumble') this.floored = true; if (vy < -5) { SFX.land(.7); g.jolt(.12, this.owner); g.fx.scraps(_a.copy(this.pos).setY(fl + .1), g.stage.dust || ['#fff', '#e8d6b0'], 5, 3); } this.air += dt; this.vel.multiplyScalar(1 - 1.6 * dt); this.w.multiplyScalar(1 - 3 * dt); }
+      if (this.state === 'tumble' && n && this.air > .12 && (take('jump') || this.air > (this.def.bounce ? .38 : .62) && this.vel.length() < 2.6 || this.air > 1.3)) { this.state = 'getup'; this.t = 0; this.inv = .75; this.grounded = true; this.vel.y = 2; this.airHits = this.downHits = 0; this.floored = this.safe = false; }
     } else {
       const st = this.state; let mx = inp.mx, mz = g.duel ? 0 : inp.mz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; } const nl = this.legs().length; let sp = s.speed * [.42, .68, 1][nl]; const foe = g.nearest(this, 99);
       this.guard = st === 'free' && !!inp.guard && this.grounded && this.arms().length > 0; this.duck = st === 'free' && !!inp.duck && this.grounded; if (this.duck) sp *= .3; else if (this.guard) sp *= .35; if (this.hold) sp *= (1 - .22 * Math.min(1, this.hold.g / 90)) / (1 + Math.max(0, this.hold.g - 90) / (s.W + 330));
@@ -206,7 +207,7 @@ class Fighter {
     if (a.weapon && this.hold && a.t > w + c * .3) { const p = this.hold, m = p.g / (p.g + this.s.W); if (m > .25) { const pull = m * m * dt * 13 * DRAG; this.vel.x += p.vel.x * pull; this.vel.z += p.vel.z * pull; this.yaw -= (a.limb ? a.limb.side : 1) * m * m * dt * (a.name === 'swing' ? 7 : 1.5) * DRAG; a.foe = null; if (!a.drag && a.t > w + c) { a.drag = true; this.vel.y += m > .6 ? 3 * m * DRAG : 0; g.fx.scraps(_a.copy(this.pos).setY(this.pos.y - this.standY() + .1), g.stage.dust || ['#fff', '#e8d6b0'], 8, 4); if (m > .9) { g.fx.word('어어?', this.pos.clone(), 1.1, '#ffffff'); this.state = 'tumble'; this.jumped = false; this.t = this.air = 0; this.grounded = false; this.w.add(_b.crossVectors(UP, p.vel).multiplyScalar(.45 * m)); this.vel.addScaledVector(p.vel, .35 * m * DRAG); this.vel.y = Math.max(this.vel.y, 3.5); this.atk = null; return; } } } }
     const over = a.t - w - c; if (over > r * (a.hit.size ? .15 : .5)) { if (this.line.length) { if (take('punch')) this.punch(); else { take('kick'); this.kick(); } return; } } if (over > r) { this.state = 'free'; this.atk = null; }
   }
-  get hittable() { return this.alive && this.inv <= 0 && this.airHits < 5; }
+  get hittable() { return this.alive && !this.safe && this.inv <= 0 && this.airHits < 5; }
   connect(f, point) {
     const a = this.atk, l = a.limb, W = a.weapon && this.hold, pow = a.body ? .75 + this.s.W / 520 : W ? Math.min(4.2, .7 + .22 * Math.sqrt(W.g)) + this.s.armPow * .25 : (l.leg ? this.s.legPow : this.s.armPow) * (l.st ? .78 : 1);
     const dir = _a.copy(f.pos).sub(this.pos).setY(0).normalize().clone(); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.15;
@@ -218,7 +219,8 @@ class Fighter {
     if (!this.hittable) return; const g = this.game, front = this.fwd(_b).dot(h.dir) < .15, edge = g.stage.fall ? .6 + .5 * (1 - this.hp / this.max) : 1, L = this.s.light; if (h.mid) h.kb = Math.min(h.kb, 6.2 / L); if (edge < 1) h.kb *= edge; // 장외가 있는 곳은 다칠수록 멀리 날아간다
     this.by = h.from; g.freeze(h.big ? .1 : .05, this, h.from); g.jolt(h.big ? .34 : .13, this, h.from);
     if (this.guard && front && h.from) { const A = this.arms(); A.forEach(l => this.limbHurt(l, h.dmg * .42 / A.length * (h.hard || 1), h.dir)); this.hp -= h.dmg * .12; this.vel.addScaledVector(h.dir, h.kb * .6 * L); SFX.block(); g.fx.word('막음', h.point, .9, '#ffffff'); g.fx.burst(h.point, .8); if (this.hp <= 0) this.ko(h.dir); return 'block'; }
-    const air = this.state === 'tumble', down = air && this.air > .1, dmg = h.dmg * (down ? .55 : 1); if (air) this.airHits++;
+    const air = this.state === 'tumble', down = air && this.air > .1, low = air && this.floored && this.pos.y - Math.max(-50, g.floor(this.pos.x, this.pos.z)) < 1.6; if (!air) { this.floored = this.safe = false; this.downHits = 0; } else if (low && ++this.downHits >= DOWN_HITS) this.safe = true;
+    const dmg = h.dmg * (down ? .55 : 1); if (air) this.airHits++;
     this.vel.x = h.dir.x * h.kb * L + this.vel.x * .2; this.vel.z = h.dir.z * h.kb * L + this.vel.z * .2; this.poise = (this.t < 1.2 && this.state === 'hurt' ? this.poise || 0 : 0) + h.kb * L;
     const launch = h.up * L > 4 || air || !this.grounded || !h.mid && this.poise > 17; const arm = _c.copy(h.point).sub(this.pos); this.w.add(_d.crossVectors(arm, h.dir).multiplyScalar(h.kb * L * (launch ? 1.5 : 1.1)));
     if (this.hold) { const p = this.hold; this.drop(); p.vel.set(h.dir.x * 2.2, 3.2, h.dir.z * 2.2); p.w.set(rnd(-5, 5), rnd(-5, 5), rnd(-5, 5)); } // 맞으면 들고 있던 물건을 놓친다. 막으면 안 놓친다
@@ -292,13 +294,13 @@ class Fighter {
 }
 
 // ---------- 컴퓨터 ----------
-const LEVEL = { easy: { react: .42, hit: .3, guard: .1, item: .2 }, normal: { react: .22, hit: .58, guard: .32, item: .4 }, hard: { react: .1, hit: .9, guard: .62, item: .5 } };
+const LEVEL = { normal: { react: .22, hit: .58, guard: .32, item: .4 }, hard: { react: .1, hit: .9, guard: .62, item: .5 }, pro: { react: .06, hit: 1, guard: .9, item: .5, pro: 1 } };
 class AI {
-  constructor(f, lv) { this.f = f; this.L = LEVEL[lv]; this.t = rnd(.3); this.side = pick([-1, 1]); this.mode = 'close'; this.g = 0; this.dk = 0; this.last = 0; }
+  constructor(f, lv) { this.f = f; this.L = LEVEL[lv]; this.t = rnd(.3); this.side = pick([-1, 1]); this.mode = 'close'; this.g = 0; this.dk = 0; this.last = 0; this.see = 0; this.bait = 0; this.cmb = ''; }
   // 아는 콤보 가운데 지금 순서에서 이어지는 버튼을 고른다
   next() { const q = this.f.seq, e = this.f.game.nearest(this.f, 99); if (!q && e && e.duck) return 'kick'; const C = q && !this.f.hold && Math.random() < .8 ? COMBOS.filter(c => c.k.startsWith(q)) : []; return (C.length ? pick(C).k[q.length] : pick(['P', 'P', 'K'])) === 'P' ? 'punch' : 'kick'; }
   think(dt) {
-    const f = this.f, g = f.game, L = this.L, o = { mx: 0, mz: 0 }; const foe = g.nearest(f, 99); if (!foe || !f.alive) return o; const d = _a.copy(foe.pos).sub(f.pos).setY(0), dist = d.length() || .01; d.multiplyScalar(1 / dist); const dx = d.x, dz = d.z; this.t -= dt; this.g -= dt; const reach = f.reach + .75 + (f.hold ? f.hold.h.y * 1.4 : 0);
+    const f = this.f, g = f.game, L = this.L, o = { mx: 0, mz: 0 }; const foe = g.nearest(f, 99); if (!foe || !f.alive) return o; const d = _a.copy(foe.pos).sub(f.pos).setY(0), dist = d.length() || .01; d.multiplyScalar(1 / dist); const dx = d.x, dz = d.z; this.t -= dt; this.g -= dt; const reach = f.reach + .75 + (f.hold ? f.hold.h.y * 1.4 : 0); if (L.pro) return this.pro(dt, o, foe, dist, dx, dz, reach);
     if (this.t <= 0) {
       this.t = L.react * rnd(.7, 1.6); if (Math.random() < .25) this.side *= -1; const r = Math.random(); this.item = null;
       if (!f.hold && f.arms().length && r < L.item && dist > 2.4) { let bd = 4; for (const p of g.props) { const q = Math.hypot(p.pos.x - f.pos.x, p.pos.z - f.pos.z); if (!p.holder && q < bd && !(g.duel && Math.abs(p.pos.z - f.pos.z) > 1) && (p.g < 500 || Math.random() < .3)) { bd = q; this.item = p; } } }
@@ -310,9 +312,41 @@ class AI {
     if (this.mode === 'item' && this.item && !this.item.holder && !this.item.dead) { const p = this.item.pos; o.mx = p.x - f.pos.x; o.mz = p.z - f.pos.z; const n = Math.hypot(o.mx, o.mz); if (n < 1.4) { o.grab = true; this.item = null; this.mode = 'close'; } o.mx /= n || 1; o.mz /= n || 1; }
     else if (this.mode === 'back') { o.mx = -dx; o.mz = -dz; } else if (this.mode === 'circle' && g.duel) { o.mx = dx * (this.side > 0 ? .8 : -.7); o.mz = dz * .4; } else if (this.mode === 'circle') { o.mx = -dz * this.side + dx * .3; o.mz = dx * this.side + dz * .3; } else if (dist > reach * .72) { o.mx = dx; o.mz = dz; } else if (g.duel) o.mx = dx * .3 * this.side; else { o.mx = -dz * .35 * this.side; o.mz = dx * .35 * this.side; }
     if (g.duel) { o.mz = 0; if ((this.dk -= dt) > 0) { o.duck = 1; o.mx = 0; } }
-    // 턱이 있으면 뛰어오르고, 바깥이면 안으로 돌아온다
-    const n = Math.hypot(o.mx, o.mz); if (n > .2) { const ux = o.mx / n, uz = o.mz / n, foot = f.pos.y - f.standY(), a = g.floor(f.pos.x + ux * .9, f.pos.z + uz * .9); if (a < -50) { const c = g.nearIn(f.pos.x * .8, f.pos.z * .8); o.mx = c.x - f.pos.x; o.mz = c.z - f.pos.z; } else if (a > foot + .35 && f.grounded && f.state === 'free' && this.t < L.react * .8) o.jump = true; }
+    return this.nav(o, L.react * .8);
+  }
+  // 턱이 있으면 뛰어오르고, 바깥이면 안으로 돌아온다
+  nav(o, late) {
+    const f = this.f, g = f.game;
+    const n = Math.hypot(o.mx, o.mz); if (n > .2) { const ux = o.mx / n, uz = o.mz / n, foot = f.pos.y - f.standY(), a = g.floor(f.pos.x + ux * .9, f.pos.z + uz * .9); if (a < -50) { const c = g.nearIn(f.pos.x * .8, f.pos.z * .8); o.mx = c.x - f.pos.x; o.mz = c.z - f.pos.z; } else if (a > foot + .35 && f.grounded && f.state === 'free' && this.t < late) o.jump = true; }
     return o;
+  }
+  // 고수: 상대 동작을 보고 짧게 반응한다. 공격은 막거나 앉거나 피하고, 빈틈에만 들어가서 콤보를 끝까지 잇는다
+  pro(dt, o, foe, dist, dx, dz, reach) {
+    const f = this.f, g = f.game, L = this.L, a = foe.state === 'attack' ? foe.atk : null, dy = foe.pos.y - f.pos.y, can = foe.hittable && Math.abs(dy) < 1.5, down = foe.state === 'tumble' && foe.floored, near = dist < reach + .15; this.see -= dt; this.bait -= dt;
+    if (f.state === 'tumble') { o.jump = true; return o; }
+    if (a && a !== this.seen) { this.seen = a; this.see = rnd(.05, .13); const r = Math.random(); this.ans = r > L.guard ? '' : !f.arms().length || (a.mul > 1.6 || a.weapon) && r < .4 ? 'dodge' : g.duel && a.high && r < .45 ? 'duck' : 'guard'; }
+    const hot = a && a.t < a.T[0] + a.T[1] + .03 && dist < foe.reach + 2 + (a.lunge > 8 ? 1.6 : 0) + (a.weapon ? 1.2 : 0), gap = foe.state === 'hurt' || foe.state === 'charge' || a && !hot;
+    if (f.state === 'attack') { // 맞았거나 막혔으면 다음 버튼, 헛쳤으면 멈춘다
+      const m = f.atk, q = f.seq; if (m && q && !f.line.length && m.hit.size && this.cmb.startsWith(q) && this.cmb.length > q.length && m.t > m.T[0] + .03 && !(foe.guard && this.cmb.length - q.length > 1 && Math.random() < dt * 4)) o[this.cmb[q.length] === 'P' ? 'punch' : 'kick'] = true; return o;
+    }
+    if (this.ch) { this.ch.t -= dt; const go = f.state === 'charge' && f.chg.t > .3 && can && dist < reach + .3 || this.ch.t <= 0 || hot && this.see <= 0; if (!go) { o[this.ch.k + 'H'] = 1; if (dist > reach) { o.mx = dx; o.mz = dz; } return this.nav(o, 0); } this.ch = null; return o; }
+    if (hot && this.see <= 0 && this.ans && f.grounded) { if (this.ans === 'dodge' && f.dodgeT <= 0) { o.guard = o.jump = true; return o; } if (this.ans === 'duck') { o.duck = 1; return o; } o.guard = true; this.g = .16; return o; }
+    if ((this.g -= dt) > 0 && !gap) { o.guard = true; return o; }
+    if ((this.t -= dt) <= 0 && f.state === 'free') {
+      this.t = L.react * rnd(.7, 1.6);
+      if (f.hold) { if (can && dist > 1.6 && dist < 8 && !foe.guard) { o.grab = true; return o; } }
+      else if (dist > 3.4 && !this.item && f.arms().length && Math.random() < .12) { let bd = 2.6; for (const p of g.props) { const q = Math.hypot(p.pos.x - f.pos.x, p.pos.z - f.pos.z); if (!p.holder && !p.dead && p.hot <= 0 && p.g < 420 && q < bd && !(g.duel && Math.abs(p.pos.z - f.pos.z) > 1)) { bd = q; this.item = p; } } }
+      if (can && near && !f.hold && (gap || Math.random() < (foe.guard ? .22 : .6))) { // 상황에 맞는 콤보를 고른다
+        const S = g.stage, edge = S.fall && !g.inside(foe.pos.x + dx * 4, foe.pos.z + dz * 4); this.cmb = foe.duck || down ? pick(['KPP', 'KKP']) : dy > .7 ? 'PPPP' : edge ? pick(['PKP', 'KKK']) : foe.hp < foe.max * .25 ? pick(['PPK', 'KPP']) : pick(['PPPP', 'KPP', 'KPP', 'KKP', 'PPPK', 'PPK']); o[this.cmb[0] === 'P' ? 'punch' : 'kick'] = true; return o;
+      }
+      if (!f.hold && !this.item && (foe.inv > .25 || foe.state === 'tumble' && dist > reach) && dist < reach + 3 && Math.random() < .3) { this.ch = { k: pick(['kick', 'kick', 'punch']), t: rnd(.7, 1.2) }; return o; } // 일어나는 때에 맞춰 기를 모은다
+      if (!gap && dist > reach && dist < reach + 1.4 && this.bait < -.6 && Math.random() < .12) this.bait = rnd(.15, .35);
+    }
+    const p = this.item; if (p && (p.holder || p.dead || f.hold || dist < 2.4)) this.item = null;
+    if (this.item) { o.mx = p.pos.x - f.pos.x; o.mz = p.pos.z - f.pos.z; const n = Math.hypot(o.mx, o.mz) || 1; if (n < 1.4) { o.grab = true; this.item = null; } o.mx /= n; o.mz /= n; }
+    else if (this.bait > 0 || foe.state === 'charge' && foe.chg.t > .45 && dist > reach && dist < reach + 2) { o.mx = -dx; o.mz = -dz; }
+    else if (dist > reach * .74) { o.mx = dx; o.mz = dz; } else if (!g.duel) { o.mx = -dz * .35 * this.side; o.mz = dx * .35 * this.side; }
+    if (g.duel) o.mz = 0; return this.nav(o, 9);
   }
 }
 

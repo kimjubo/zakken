@@ -57,7 +57,7 @@ Shift + 스페이스|Shift + Space|Shift + スペース
 둘이서 1:1|1 vs 1|1対1
 넷이서 난투|4-way brawl|4人乱闘
 2:2 팀전|2 vs 2|2対2
-쉬움|Easy|やさしい
+고수|Master|達人
 보통|Normal|ふつう
 어려움|Hard|むずかしい
 컴퓨터|Computer|コンピュータ
