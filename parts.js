@@ -12,14 +12,14 @@ const TAPE_G = 8;    // 관절 테이프 4곳 x 2g
 
 // src: 'ref' 자료로 확인한 무게, 'est' 치수와 비슷한 제품으로 계산한 무게
 const BODIES = [
-  { id: 'cup',    name: '종이컵',   g: 7,   src: 'ref', hp: 122, hard: .55, soft: 1,   mat: 'paper',  desc: '깃털처럼 가볍고 잘 날아간다. 한 대만 맞아도 구겨진다.' },
-  { id: 'can',    name: '빈 캔',    g: 14,  src: 'ref', hp: 116,  hard: .8,  soft: .85, mat: 'metal',  desc: '빠르지만 찌그러지는 소리가 요란하다.' },
-  { id: 'duck',   name: '고무 오리', g: 23,  src: 'ref', hp: 140, hard: .6,  soft: .5,  mat: 'rubber', bounce: .55, desc: '맞으면 탱탱 튄다. 바닥에서도 튀어 올라 빨리 일어난다.' },
-  { id: 'spoon',  name: '숟가락',   g: 50,  src: 'est', hp: 119, hard: 1.2, soft: .45, mat: 'metal',  desc: '얇아서 맞히기 어렵고 단단하다. 대신 휜다.' },
-  { id: 'cube',   name: '퍼즐 큐브', g: 88,  src: 'ref', hp: 128, hard: 1,   soft: .5,  mat: 'plastic', pieces: true, desc: '무난한 무게. 맞을수록 조각이 어긋난다.' },
-  { id: 'dcell',  name: '왕건전지', g: 138, src: 'ref', hp: 134, hard: 1.3, soft: .22, mat: 'metal',  desc: '묵직한 쇳덩이. 때린 쪽 팔이 먼저 상한다.' },
-  { id: 'tissue', name: '휴지곽',   g: 150, src: 'est', hp: 142, hard: .55, soft: 1,   mat: 'paper',  desc: '100장 남은 휴지곽. 푹신하게 충격을 먹는다.' },
-  { id: 'tape',   name: '박스테이프', g: 205, src: 'est', hp: 146, hard: 1.05, soft: .3, mat: 'plastic', desc: '80m 새 롤. 가장 튼튼하고 가장 굼뜨다.' },
+  { id: 'cup',    name: '종이컵',   g: 7,   src: 'ref', hp: 146, hard: .55, soft: 1,   mat: 'paper',  desc: '깃털처럼 가볍고 잘 날아간다. 한 대만 맞아도 구겨진다.' },
+  { id: 'can',    name: '빈 캔',    g: 14,  src: 'ref', hp: 139,  hard: .8,  soft: .85, mat: 'metal',  desc: '빠르지만 찌그러지는 소리가 요란하다.' },
+  { id: 'duck',   name: '고무 오리', g: 23,  src: 'ref', hp: 168, hard: .6,  soft: .5,  mat: 'rubber', bounce: .55, desc: '맞으면 탱탱 튄다. 바닥에서도 튀어 올라 빨리 일어난다.' },
+  { id: 'spoon',  name: '숟가락',   g: 50,  src: 'est', hp: 143, hard: 1.2, soft: .45, mat: 'metal',  desc: '얇아서 맞히기 어렵고 단단하다. 대신 휜다.' },
+  { id: 'cube',   name: '퍼즐 큐브', g: 88,  src: 'ref', hp: 154, hard: 1,   soft: .5,  mat: 'plastic', pieces: true, desc: '무난한 무게. 맞을수록 조각이 어긋난다.' },
+  { id: 'dcell',  name: '왕건전지', g: 138, src: 'ref', hp: 161, hard: 1.3, soft: .22, mat: 'metal',  desc: '묵직한 쇳덩이. 때린 쪽 팔이 먼저 상한다.' },
+  { id: 'tissue', name: '휴지곽',   g: 150, src: 'est', hp: 170, hard: .55, soft: 1,   mat: 'paper',  desc: '100장 남은 휴지곽. 푹신하게 충격을 먹는다.' },
+  { id: 'tape',   name: '박스테이프', g: 205, src: 'est', hp: 175, hard: 1.05, soft: .3, mat: 'plastic', desc: '80m 새 롤. 가장 튼튼하고 가장 굼뜨다.' },
 ];
 // len 길이(닿는 거리), th 굵기. 물건마다 크기가 다르다
 const LIMBS = [
