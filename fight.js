@@ -209,9 +209,9 @@ class Fighter {
   }
   get hittable() { return this.alive && !this.safe && this.inv <= 0 && this.airHits < 5; }
   connect(f, point) {
-    const a = this.atk, l = a.limb, W = a.weapon && this.hold, pow = a.body ? .75 + this.s.W / 520 : W ? Math.min(4.2, .7 + .22 * Math.sqrt(W.g)) + this.s.armPow * .25 : (l.leg ? this.s.legPow : this.s.armPow) * (l.st ? .78 : 1);
+    const a = this.atk, l = a.limb, W = a.weapon && this.hold, pow = a.body ? .75 + this.s.W / 520 : W ? Math.min(4.2, .7 + .22 * Math.sqrt(W.g)) + this.s.armPow * .25 : (l.leg ? this.s.legPow : this.s.armPow) * (l.st ? .78 : 1), hurt = a.body ? this.s.bodyDmg : W ? pow : (l.leg ? this.s.legDmg : this.s.armDmg) * (l.st ? .78 : 1);
     const dir = _a.copy(f.pos).sub(this.pos).setY(0).normalize().clone(); this.combo = this.comboT > 0 ? this.combo + 1 : 1; this.comboT = 1.15;
-    const res = f.takeHit({ dmg: a.dmg * pow * (a.mul || 1) * Math.pow(.88, this.combo - 1), kb: a.kb * (.55 + .5 * pow), up: a.up * (.78 + .2 * pow), stun: a.stun, dir, point, from: this, mat: W ? W.mat : a.body ? this.def.mat : l.def.mat, hard: W ? 1 : a.body ? this.def.hard : l.def.hard, word: a.word, big: a.big, mid: a.mid, strong: l && l.leg && a.mul > 1.75 }); f.by = null; if (a.end && res === 'hit' && !a.told) { a.told = 1; if (this.game.isLocal(this)) this.game.toast(`${a.end.k} ${a.end.n}!`, this); }
+    const res = f.takeHit({ dmg: a.dmg * hurt * (a.mul || 1) * Math.pow(.88, this.combo - 1), kb: a.kb * (.55 + .5 * pow), up: a.up * (.78 + .2 * pow), stun: a.stun, dir, point, from: this, mat: W ? W.mat : a.body ? this.def.mat : l.def.mat, hard: W ? 1 : a.body ? this.def.hard : l.def.hard, word: a.word, big: a.big, mid: a.mid, strong: l && l.leg && a.mul > 1.75 }); f.by = null; if (a.end && res === 'hit' && !a.told) { a.told = 1; if (this.game.isLocal(this)) this.game.toast(`${a.end.k} ${a.end.n}!`, this); }
     // 반작용: 단단한 상대를 약한 팔다리로 때리면 내 쪽이 상한다
     if (W) { W.hp -= a.big ? 1.4 : 1; if (W.hp <= 0) W.shatter(); } else if (a.body) this.hurt(1.5, dir.clone().negate(), nearestOnBox(this, point, V())); else this.limbHurt(l, a.dmg * .24 * f.def.hard / Math.max(.6, l.def.hard) * (res === 'block' ? 1.7 : 1), dir); if (this.combo > 1) this.game.combo(this);
   }

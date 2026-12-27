@@ -30,7 +30,7 @@ function draw() {
   $('grid').innerHTML = L.map(p => { const w = weigh({ ...B, [kind]: p.id }), over = w - LIMIT; return `<button data-p="${p.id}" aria-pressed="${B[kind] === p.id}" aria-disabled="${over > 0}"><img alt="" src="${thumbs[p.id]}"><b>${p.name}</b><i>${over > 0 ? `${over}g 초과` : `${p.g}g${m > 1 ? ' ×2' : ''}`}</i></button>`; }).join('');
   drawTip();
   $('g').textContent = s.W + 'g'; $('gs').textContent = `/ ${LIMIT}g, ${LIMIT - s.W}g 남음`; const bg = [[BY[B.body].g, '#1b45bd'], [BY[B.arm].g * 2, '#ff4b2b'], [BY[B.leg].g * 2, '#ffc21a'], [TAPE_G, '#14161f']]; $('bar').innerHTML = bg.map(([w, c]) => `<i style="width:${w / LIMIT * 100}%;background:${c}"></i>`).join('');
-  const st = [['이동 속도', (s.speed - 3) / 4.6], ['맷집', s.hp / 150], ['펀치 힘', s.armPow / 2.1], ['펀치 빠르기', .78 / s.armSlow], ['킥 힘', s.legPow / 2.1], ['킥 빠르기', .78 / s.legSlow], ['점프 높이', s.jumpH / 4.6], ['팔다리 한계', (BY[B.arm].hp + BY[B.leg].hp) / 350]]; $('stats').innerHTML = st.map(([t, v]) => `<span>${t}</span><u><i style="width:${clamp(v * 100, 5, 100)}%"></i></u>`).join('');
+  const st = [['이동 속도', (s.speed - 3) / 4.6], ['맷집', s.hp / 150], ['펀치 힘', s.armDmg / (HEAVY * LIMB_AVG)], ['펀치 빠르기', .78 / s.armSlow], ['킥 힘', s.legDmg / (HEAVY * LIMB_AVG)], ['킥 빠르기', .78 / s.legSlow], ['점프 높이', s.jumpH / 4.6], ['팔다리 한계', (BY[B.arm].hp + BY[B.leg].hp) / 350]]; $('stats').innerHTML = st.map(([t, v]) => `<span>${t}</span><u><i style="width:${clamp(v * 100, 5, 100)}%"></i></u>`).join('');
   $('stages').innerHTML = STAGE_IDS.map(i => `<button data-s="${i}" aria-pressed="${cfg.stage === i}"><img alt="" src="${thumbs[i]}"><span><b>${STAGES[i].name}</b>${STAGES[i].note}</span></button>`).join('');
 }
 // 콤보 리스트를 열면 대기 화면 무대가 시범 무대가 된다. dk 는 보고 있는 콤보 (D 는 회피)
