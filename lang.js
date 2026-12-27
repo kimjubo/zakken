@@ -15,6 +15,10 @@ const LANG_TABLE = `
 잡기, 던지기|Grab, throw|つかむ・投げる
 잡기|Grab|つかむ
 막기|Block|ガード
+앉기|Crouch|しゃがむ
+W, 스페이스|W, Space|W, スペース
+1:1은 옆에서 보는 고정 화면. W 점프, S 앉기. 앉으면 주먹과 돌려차기가 머리 위로 지나간다.|1 vs 1 uses a fixed side view. W jumps, S crouches. Crouch and punches and roundhouses go over your head.|1対1は横から見る固定画面。Wでジャンプ、Sでしゃがむ。しゃがむとパンチと回し蹴りが頭上を通り過ぎる。
+1:1은 옆에서 보는 고정 화면. 스틱 위로 점프, 아래로 앉기. 앉으면 주먹과 돌려차기가 머리 위로 지나간다.|1 vs 1 uses a fixed side view. Stick up jumps, stick down crouches. Crouch and punches and roundhouses go over your head.|1対1は横から見る固定画面。スティック上でジャンプ、下でしゃがむ。しゃがむとパンチと回し蹴りが頭上を通り過ぎる。
 Shift + 스페이스|Shift + Space|Shift + スペース
 뒤로 회피|Back dodge|後ろ回避
 뒤로 훌쩍 물러나며 잠깐 맞지 않는다. 모으던 기도 버리고 피한다.|Hop back and dodge hits for a moment. Works while charging too.|後ろへ飛びのき、一瞬攻撃が当たらない。ため中でも出せる。

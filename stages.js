@@ -96,7 +96,7 @@ const STAGES = {
     update(dt, S, game) {
       S.t = (S.t || 0) + dt; S.swings.forEach((s, i) => s.rotation.x = Math.sin(S.t * 1.05 + i * 1.9) * .42);
       const b = S.ball;
-      if (!b.visible) { if (game.live && (S.next -= dt) < 0) { const s = pick([-1, 1]); b.position.set(-s * 26, 3, rnd(2.5, 7)); S.v.set(s * rnd(8.5, 11), 0, 0); S.d = s; b.visible = true; S.hit = new Map(); game.toast('공 굴러온다!'); } return; }
+      if (!b.visible) { if (game.live && (S.next -= dt) < 0) { const s = pick([-1, 1]); b.position.set(-s * 26, 3, game.duel ? rnd(0, .8) : rnd(2.5, 7)); S.v.set(s * rnd(8.5, 11), 0, 0); S.d = s; b.visible = true; S.hit = new Map(); game.toast('공 굴러온다!'); } return; }
       S.v.y -= 18 * dt; b.position.addScaledVector(S.v, dt); if (b.position.y < 1.7) { b.position.y = 1.7; S.v.y = Math.abs(S.v.y) > 1.5 ? -S.v.y * .5 : 0; }
       b.rotateOnWorldAxis(V(S.v.z, 0, -S.v.x).normalize(), S.v.length() / 1.7 * dt);
       game.hazard(b.position, 1.7, S.v, S.hit, 11, dt); if (b.position.x * S.d > 28) { b.visible = false; S.next = rnd(9, 15); }

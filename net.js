@@ -43,17 +43,17 @@ const Net = (() => {
       if (!N.partner) { const p = P.find(p => !p.sameTab && p.presence.j === me() && okBuild(p.presence.b)); if (p) { N.partner = p.peer; last = null; put({ acc: p.peer }); H.joined(); } }
       const q = pr(); if (q) { if (q.j !== me()) return drop('친구가 방에서 나갔습니다.'); N.build = okBuild(q.b) || N.build; N.ready = !!q.r; input(q.i); if (N.match) { if (!N.ready) { H.friendLeft(); } else H.pause(!!q.gp); } }
     } else if (N.role === 'guest') {
-      const q = pr(); if (q) { if (!q.inv) return N.lost('친구가 초대를 끝냈습니다.'); if (q.acc && q.acc !== me()) return N.lost('이미 다른 친구가 참가한 방입니다.'); N.sel = STAGE_IDS.includes(q.sel) ? q.sel : null; follow(q); }
+      const q = pr(); if (q) { if (!q.inv) return N.lost('친구가 초대를 끝냈습니다.'); if (q.acc && q.acc !== me()) return N.lost('이미 다른 친구가 참가한 방입니다.'); N.sel = STAGE_IDS.includes(q.sel) ? q.sel : null; N.md = ['1', '4', '2'].includes(q.md) ? q.md : '1'; follow(q); }
     }
-    const s = JSON.stringify([N.role, N.partner, N.ready, N.build, N.up, N.linked, N.sel]); if (s !== sig) { sig = s; H.changed(); }
+    const s = JSON.stringify([N.role, N.partner, N.ready, N.build, N.up, N.linked, N.sel, N.md]); if (s !== sig) { sig = s; H.changed(); }
   }
   function input(i) {
-    if (!Array.isArray(i)) return; const o = G.input[1]; if (!N.match) { last = i.slice(5, 9).map(x => num(x, 1e9)); return; } o.world = 1; o.x = num(i[0], 1); o.z = num(i[1], 1); o.guard = i[2] ? 1 : 0; o.punchH = i[3] ? 1 : 0; o.kickH = i[4] ? 1 : 0;
+    if (!Array.isArray(i)) return; const o = G.input[1]; if (!N.match) { last = i.slice(5, 9).map(x => num(x, 1e9)); return; } o.world = 1; o.x = num(i[0], 1); o.z = num(i[1], 1); o.guard = i[2] & 1; o.duck = i[2] & 2; o.punchH = i[3] ? 1 : 0; o.kickH = i[4] ? 1 : 0;
     const c = i.slice(5, 9).map(x => num(x, 1e9)); if (last) ['punchD', 'kickD', 'jump', 'grab'].forEach((k, j) => { if (c[j] > last[j]) o[k] = 1; }); last = c;
   }
   const drop = why => { const m = N.match; N.partner = null; N.ready = false; N.match = false; put({ acc: null, m: null, s: null }); H.changed(); if (why) H.notice(why, m); };
-  N.invite = () => { N.role = 'host'; N.partner = null; N.ready = false; N.up = false; const c = [...crypto.getRandomValues(new Uint8Array(10))].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join(''); N.link = location.origin + location.pathname + '?r=' + c; put({ inv: 1, sel: H.stage() }); open('zakken-' + c); H.changed(); };
-  N.select = s => { if (N.role === 'host') put({ sel: s }); };
+  N.invite = () => { N.role = 'host'; N.partner = null; N.ready = false; N.up = false; const c = [...crypto.getRandomValues(new Uint8Array(10))].map(x => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join(''); N.link = location.origin + location.pathname + '?r=' + c; put({ inv: 1, sel: H.stage(), md: H.mode() }); open('zakken-' + c); H.changed(); };
+  N.select = s => { if (N.role === 'host') put({ sel: s, md: H.mode() }); };
   N.join = (id, build) => { N.role = 'guest'; N.partner = id; N.ready = false; N.linked = false; gone = 0; key = left = 0; seen = 0; put({ j: id, b: build, r: 0, gp: 0, i: [0, 0, 0, 0, 0, ...cnt] }); open('', id); H.changed(); };
   N.setBuild = b => { if (N.role === 'guest') { N.ready = false; put({ b, r: 0 }); } };
   N.setReady = (v, b) => { N.ready = v; put({ r: v ? 1 : 0, b, gp: 0 }); H.changed(); };
@@ -115,7 +115,7 @@ const Net = (() => {
     if (!N.role || !room) return; clk += dt; if (N.partner && !find(N.partner)) { if ((gone += dt) > (N.role === 'guest' && !N.linked && !key ? 20 : 4)) { gone = 0; N.role === 'host' ? drop('친구와 연결이 끊겼습니다.') : N.lost(key || N.linked ? '친구와 연결이 끊겼습니다.' : '친구에게 연결하지 못했습니다. 다른 와이파이나 데이터로 다시 해 보세요.'); return; } } else gone = 0;
     if (!N.match) return; acc += dt; if (N.role === 'host') { if (acc >= 1 / 31) { acc = 0; send(); } return; }
     if (G.mode === 'fight' && performance.now() - heard > 2500 && !H.paused()) { heard += 2000; H.toast('친구의 응답을 기다리는 중'); }
-    const o = G.input[0]; ['punchD', 'kickD', 'jump', 'grab'].forEach((k, j) => { if (o[k]) { cnt[j]++; o[k] = 0; } }); const c = Math.cos(G.camYaw), s = Math.sin(G.camYaw), x = o.x || 0, z = o.z || 0, w = n => Math.round(n * 20) / 20, i = [w(x * c + z * s), w(z * c - x * s), o.guard ? 1 : 0, o.punchH ? 1 : 0, o.kickH ? 1 : 0, ...cnt], j = JSON.stringify(i); if (j !== lastIn && acc >= 1 / 31) { acc = 0; lastIn = j; put({ i }); }
+    const o = G.input[0]; ['punchD', 'kickD', 'jump', 'grab'].forEach((k, j) => { if (o[k]) { cnt[j]++; o[k] = 0; } }); const c = Math.cos(G.camYaw), s = Math.sin(G.camYaw), x = o.x || 0, z = o.z || 0, w = n => Math.round(n * 20) / 20, i = [w(x * c + z * s), w(z * c - x * s), (o.guard ? 1 : 0) + (o.duck ? 2 : 0), o.punchH ? 1 : 0, o.kickH ? 1 : 0, ...cnt], j = JSON.stringify(i); if (j !== lastIn && acc >= 1 / 31) { acc = 0; lastIn = j; put({ i }); }
   };
   return N;
 })();
