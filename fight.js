@@ -289,6 +289,12 @@ class Fighter {
     const fy = this.game.floor(this.pos.x, this.pos.z); this.ring.visible = fy > -50 && this.alive; this.ring.position.set(this.pos.x, fy + .04, this.pos.z);
     if (this.aura) { const on = this.state === 'charge'; this.aura.visible = on; if (on) { const c = Math.min(1, this.chg.t / FULL); this.chargeAt(this.aura.position); const s = .5 + 1.3 * c + Math.sin(this.t * 40) * .12 * c; this.aura.scale.set(s, s, 1); this.aura.material.color.set(this.chg.full ? '#fff6c8' : this.color); this.aura2.visible = true; this.aura2.material.color.set(this.chg.full ? '#ffd23c' : this.color); this.aura2.position.copy(this.pos); const z = (2.2 + Math.sin(this.t * 22) * .15) * (.6 + .6 * c); this.aura2.scale.set(z, z * 1.25, 1); this.aura2.material.opacity = .5 * c; } else this.aura2.visible = false; }
   }
+  // 망가진 모습은 그대로 두고 자세만 바로 세운다
+  stand(at) {
+    Object.assign(this, { team: 0, yaw: 0, state: 'free', t: 0, grounded: true, jumped: false, atk: null, hold: null, ai: null, seq: '', line: [], buf: {}, ht: { punch: 0, kick: 0 }, inv: 0, flash: 0, air: 0, airHits: 0, guard: false, duck: false, flyOut: false, safe: false, floored: false, rest: .2, twirl: false, slot0: undefined });
+    this.q.identity(); this.w.set(0, 0, 0); this.vel.set(0, 0, 0); this.pos.set(at.x, this.standY() + Math.max(0, this.game.floor(at.x, at.z)), at.z); this.obj.visible = true;
+    for (const l of this.limbs) { l.j1.visible = true; this.sock(l); if (l.st > 1) continue; for (const o of [l.up, l.lo, l.j2, l.end]) o.visible = true; l.v.set(0, 0, 0); l.p.copy(l.sock).add(_a.set(0, -l.L * .8, .2)); }
+  }
   hide() { this.obj.visible = this.ring.visible = this.aura.visible = this.aura2.visible = false; for (const l of this.limbs) { for (const o of [l.j1, l.j2, l.end]) o.visible = false; if (l.st < 2) l.up.visible = l.lo.visible = false; } }
   dispose() { const g = this.game.world; g.remove(this.obj, this.ring, this.aura, this.aura2); this.aura.material.dispose(); this.aura2.material.dispose(); this.ring.geometry.dispose(); this.inner.traverse(o => o.geometry && o.geometry.dispose()); for (const l of this.limbs) for (const o of [l.up, l.lo, l.j1, l.j2, l.end]) { g.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); } }
 }
@@ -414,14 +420,14 @@ class Game {
     }
     if (f === A && d.i < d.key.length && (d.i ? f.atk && f.atk !== d.a && f.atk.t >= f.atk.T[0] : d.t > .75)) { d.a = f.atk; go(d.key[d.i++] === 'P' ? 'punch' : 'kick'); this.on.demo && this.on.demo(d.i); if (d.i === d.key.length) d.end = 2.9; } return o;
   }
-  // 승리 화면: 이긴 쪽만 무대 가운데에 새것처럼 세워 방방 뛰게 한다
+  // 승리 화면: 이긴 쪽만 무대 가운데에, 싸우다 찌그러지고 부러진 모습 그대로 세워 방방 뛰게 한다
   victory(list) {
-    this.clear(); this.mode = 'win'; this.live = this.over = false; this.slow = 1; this.stop = this.shake = 0; this.camYaw = 0; this.fx.sprites.forEach(x => x.visible = false); const p = this.stage.plates[0], n = list.length; this.vc = V(p.x, 0, this.stage.fall ? p.z + 1.5 : 2.6); if (this.st.ball) this.st.ball.visible = false; if (this.st.bot) this.st.bot.position.set(-6, 0, 5.4);
-    this.fighters = list.map((w, i) => { const f = new Fighter(this, w.build, w.slot, 0, V(this.vc.x + (i - (n - 1) / 2) * 3, 0, this.vc.z), 0); f.win = true; f.hop = i; f.ringOff = 1; return f; }); this.party(true, this.fighters.map(f => f.pos.x)); this.snap = true;
+    const kept = list.map(w => this.fighters.find(f => f.slot === w.slot && ['body', 'arm', 'leg'].every(k => f.build[k] === w.build[k]))); this.fighters = this.fighters.filter(f => !kept.includes(f)); this.clear(); this.mode = 'win'; this.live = this.over = false; this.slow = 1; this.stop = this.shake = 0; this.camYaw = 0; this.fx.sprites.forEach(x => x.visible = false); const p = this.stage.plates[0], n = list.length; this.vc = V(p.x, 0, this.stage.fall ? p.z + 1.5 : 2.6); if (this.st.ball) this.st.ball.visible = false; if (this.st.bot) this.st.bot.position.set(-6, 0, 5.4);
+    this.fighters = list.map((w, i) => { const at = V(this.vc.x + (i - (n - 1) / 2) * 3, 0, this.vc.z), f = kept[i] || new Fighter(this, w.build, w.slot, 0, at, 0); if (kept[i]) f.stand(at); f.win = true; f.hop = i; f.ringOff = 1; return f; }); this.party(true, this.fighters.map(f => f.pos.x)); this.snap = true;
   }
   cheer(f, dt) { // 콩콩 뛰다가 네 번째는 크게 한 바퀴
     f.vel.x += (this.vc.x + (f.slot0 = f.slot0 === undefined ? f.pos.x - this.vc.x : f.slot0) - f.pos.x) * dt * 20; f.vel.z += (this.vc.z - f.pos.z) * dt * 20; const big = f.hop % 4 === 3; f.yaw = !f.grounded && f.twirl ? f.yaw + dt * 6.6 : f.yaw + angDiff(Math.sin(f.t * 3) * .35, f.yaw) * Math.min(1, dt * 12);
-    if (f.grounded && (f.rest = (f.rest || 0) - dt) < 0) { f.rest = .09; f.grounded = f.jumped = false; f.vel.y = big ? 9.4 : 6.2; f.twirl = big; f.hop++; f.w.z += (f.hop % 2 ? 1 : -1) * 3.2; SFX.jump(); if (big) this.fx.scraps(_a.copy(f.pos).setY(f.pos.y + 1.6).clone(), TEAM.concat('#fff'), 34, 9); }
+    if (f.grounded && (f.rest = (f.rest || 0) - dt) < 0) { f.rest = .09; f.grounded = f.jumped = false; const nl = f.legs().length; f.vel.y = (big ? 9.4 : 6.2) * [.5, .85, 1][nl]; f.twirl = big && nl > 0; f.hop++; f.w.z += (f.hop % 2 ? 1 : -1) * 3.2; SFX.jump(); if (big) this.fx.scraps(_a.copy(f.pos).setY(f.pos.y + 1.6).clone(), TEAM.concat('#fff'), 34, 9); }
   }
   round(cfg) {
     this.clear(); this.cfg = cfg; this.mode = 'fight'; if (this.stage.id !== cfg.stage) this.setStage(cfg.stage); else this.stage.reset(this.st); const n = cfg.n, P = n === 2 ? [[-3.2, 0], [3.2, 0]] : cfg.teams ? [[-4, 1.8], [-4, -1.8], [4, 1.8], [4, -1.8]] : [[-4, 2.4], [4, -2.4], [4, 2.4], [-4, -2.4]];
@@ -451,7 +457,7 @@ class Game {
     const a = this.cam.aspect, t = Math.tan(this.cam.fov * Math.PI / 360), k = this.snap ? 1 : 1 - Math.exp(-dt * (this.mode === 'demo' ? 9 : this.duel ? (a < 1 ? 10 : 5.5) : 3.2)); this.snap = false; let L, P, me = [], keep = [];
     if (this.mode === 'bench') { L = V(0, 1.55, 0); const u = this.view || { w: 1, h: 1 }; const D = 2.35 / t / Math.min(u.h, a * u.w * 1.05); P = V(0, 1.55 + D * .2, D); }
     else if (this.mode === 'demo') { const u = this.view || { w: 1, h: 1 }, [A, B] = this.fighters, x = (A.pos.x + B.pos.x) / 2, w = Math.abs(A.pos.x - B.pos.x) / 2 + 1.5, y = Math.max(3.4, Math.max(A.pos.y, B.pos.y) + 1.2) / 2, D = Math.min(19, Math.max((y + .45) / (t * u.h), w / (t * a * u.w))), far = w - D * t * a * u.w, cx = x + (far > 0 ? Math.sign(B.pos.x - A.pos.x) * far : 0); L = V(cx, y, .2); P = V(cx, y + D * .16, D); }
-    else if (this.mode === 'win') { const n = this.fighters.length, D = Math.max(3.5 / t, (1.1 + n * 1.35) / (t * a)); L = V(this.vc.x, 2.3, this.vc.z); P = V(this.vc.x, 2.3 + D * .14, this.vc.z + D); }
+    else if (this.mode === 'win') { const n = this.fighters.length, D = Math.max(3.5 / t, (1.1 + n * 1.35) / (t * a)); const low = this.fighters.filter(f => !f.legs().length).length, y = 2.3 - (low === n ? 1 : low ? .6 : 0); L = V(this.vc.x, y, this.vc.z); P = V(this.vc.x, y + D * .14, this.vc.z + D); }
     else if (this.duel) { // 철권식: 방향은 고정, 둘의 가운데를 보면서 거리만큼 당기고 민다
       const [A, B] = this.fighters, on = f => f.state !== 'out' && (f.alive || this.over), S = [A, B].filter(on), Q = S.length ? S : [A], X = Q.map(f => f.pos.x), Y = Q.map(f => f.pos.y), mid = v => (Math.min(...v) + Math.max(...v)) / 2; this.camYaw = 0; keep = Q.filter(f => f.pos.y > -1 && !f.flyOut);
       let x = mid(X), z = mid(Q.map(f => f.pos.z)), lo = Math.max(-1, Math.min(...Y) - 1.7), top = Math.max(lo + 4.4, Math.max(...Y) + 1.7), w = (Math.max(...X) - Math.min(...X)) / 2; const tall = a < 1; let D = clamp(Math.max((w + (tall ? 1.3 : 2.1)) / (t * Math.min(a, 2)), (top - lo) / 2 / t), tall ? 10 : 9, tall ? 40 : 23) + Math.abs(Q[0].pos.z - Q[Q.length - 1].pos.z) / 2;
