@@ -19,7 +19,7 @@ class Room {
   close() { this.beat(); this.dead = true; clearInterval(this.iv); setTimeout(() => this.p.destroy(), 300); }
 }
 const Net = (() => {
-  const ST = ['free', 'attack', 'hurt', 'tumble', 'getup', 'charge', 'ko', 'out'], KINDS = Object.keys(JUNK), SND = ['hit', 'swing', 'block', 'snap', 'crumple', 'jump', 'grab', 'charge', 'full', 'bell', 'ko'], MATS = ['paper', 'metal', 'plastic', 'rubber', 'wood', 'stone'];
+  const ST = ['free', 'attack', 'hurt', 'tumble', 'getup', 'charge', 'ko', 'out', 'dodge'], KINDS = Object.keys(JUNK), SND = ['hit', 'swing', 'block', 'snap', 'crumple', 'jump', 'grab', 'charge', 'full', 'bell', 'ko'], MATS = ['paper', 'metal', 'plastic', 'rubber', 'wood', 'stone'];
   const r2 = x => Math.round(x * 100) / 100, num = (x, m = 99) => { x = +x; return x === x ? clamp(x, -m, m) : 0; }, enc = new TextEncoder(), size = o => enc.encode(JSON.stringify(o)).length;
   const okBuild = b => b && typeof b === 'object' && BODIES.some(p => p.id === b.body) && LIMBS.some(p => p.id === b.arm) && LIMBS.some(p => p.id === b.leg) && weigh(b) <= LIMIT ? { body: b.body, arm: b.arm, leg: b.leg } : null;
   let room = null, H, G; const N = { link: '', role: null, partner: null, ready: false, match: false, invites: [], okBuild };

@@ -33,7 +33,9 @@ function draw() {
   const st = [['이동 속도', (s.speed - 3) / 4.6], ['맷집', s.hp / 150], ['펀치 힘', s.armPow / 2.1], ['펀치 빠르기', .78 / s.armSlow], ['킥 힘', s.legPow / 2.1], ['킥 빠르기', .78 / s.legSlow], ['점프 높이', s.jumpH / 4.6], ['팔다리 한계', (BY[B.arm].hp + BY[B.leg].hp) / 350]]; $('stats').innerHTML = st.map(([t, v]) => `<span>${t}</span><u><i style="width:${clamp(v * 100, 5, 100)}%"></i></u>`).join('');
   $('stages').innerHTML = STAGE_IDS.map(i => `<button data-s="${i}" aria-pressed="${cfg.stage === i}"><img alt="" src="${thumbs[i]}"><span><b>${STAGES[i].name}</b>${STAGES[i].note}</span></button>`).join('');
 }
-const show = () => G.bench(builds()[slot], slot), locked = () => slot === 1 && hostNet();
+// 콤보 리스트를 열면 대기 화면 무대가 시범 무대가 된다. dk 는 보고 있는 콤보 (D 는 회피)
+let dk = '';
+const show = () => dk ? G.demo(cfg.builds[0], cfg.builds[1], dk) : G.bench(builds()[slot], slot), locked = () => slot === 1 && hostNet();
 // 누른 부품 옆에 뜨는 말풍선
 function drawTip() {
   const old = $('tip'); if (old) old.remove(); if (!tip || tip.kind !== kind) return; const b = $('grid').querySelector(`[data-p="${tip.id}"]`); if (!b) return; const p = BY[tip.id], d = document.createElement('div'); d.id = 'tip'; d.setAttribute('role', 'status'); const h = document.createElement('b'); h.textContent = p.name; d.append(h, tip.text || p.desc); if (!tip.text) { const s = document.createElement('span'); s.textContent = `한계량 ${p.hp}${p.src === 'est' ? ' · 무게는 추정' : ''}`; d.append(s); } else d.className = 'no';
@@ -51,10 +53,20 @@ $('grid').onclick = e => {
 $('stages').onclick = e => { const b = e.target.closest('button'); if (b) { cfg.stage = b.dataset.s; Net.select(cfg.stage); SFX.init(); SFX.ui(); draw(); } };
 $('dice').onclick = () => { if (locked()) return SFX.no(); hideTip(); cfg.builds[slot] = randomBuild(); Net.setBuild(cfg.builds[slot]); SFX.init(); SFX.ui(); show(); draw(); };
 
-function layout() { const w = innerWidth, h = innerHeight; if (!w || !h) return; const p = $('panel').getBoundingClientRect(), side = p.left > 10; G.resize(w, h, screen === 'menu' ? (side ? h > 560 ? { x: 0, y: .42, w: p.left / w, h: .5 } : { x: 0, y: .42, w: p.left / w, h: .56 } : { x: .3, y: .08, w: .7, h: p.top / h - .09 }) : null); }
-function menu() { stopTimers(); closeBoard(); Net.close(); $('end').className = ''; myPause = otherPause = false; screen = 'menu'; G.paused = false; G.mode = 'menu'; $('menu').hidden = false; $('hud').hidden = $('end').hidden = true; SFX.music('lobby'); show(); draw(); layout(); }
+const DODGE = { k: 'D', n: '뒤로 회피', d: '뒤로 훌쩍 물러나며 잠깐 맞지 않는다. 모으던 기도 버리고 피한다.' }, chips = k => k === 'D' ? '<i>Shift</i><i>Space</i>' : [...k].map(c => `<i class="${c}">${c}</i>`).join('');
+function demo(k) {
+  dk = k; const L = [...COMBOS, DODGE], c = L.find(x => x.k === k); $('dn').textContent = c.n; $('dk').innerHTML = chips(k); $('cbl').innerHTML = L.map(x => `<button data-c="${x.k}" aria-pressed="${x === c}"><span>${chips(x.k)}</span><b>${x.n}</b><small>${x.d}</small></button>`).join('');
+  $('cb').hidden = $('demo').hidden = false; $('menu').classList.add('demo'); show(); layout();
+}
+function closeDemo(back) { if (!dk) return; dk = ''; $('cb').hidden = $('demo').hidden = true; $('menu').classList.remove('demo'); if (back) { show(); layout(); $('cbBtn').focus(); } }
+$('cbBtn').onclick = () => { SFX.init(); SFX.ui(); hideTip(); demo(COMBOS[0].k); $('cbx').focus(); }; $('cbx').onclick = () => closeDemo(true);
+$('cbl').onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.init(); demo(b.dataset.c); const n = $('cbl').querySelector('[aria-pressed=true]'); n.focus({ preventScroll: true }); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && dk && screen === 'menu') { e.stopImmediatePropagation(); closeDemo(true); } }, true);
+
+function layout() { const w = innerWidth, h = innerHeight; if (!w || !h) return; const p = $('panel').getBoundingClientRect(), side = p.left > 10; G.resize(w, h, screen === 'menu' ? dk ? side ? { x: 0, y: h > 560 ? .24 : .26, w: p.left / w, h: h > 560 ? .68 : .7 } : { x: 0, y: .11, w: 1, h: p.top / h - .125 } : (side ? h > 560 ? { x: 0, y: .42, w: p.left / w, h: .5 } : { x: 0, y: .42, w: p.left / w, h: .56 } : { x: .3, y: .08, w: .7, h: p.top / h - .09 }) : null); }
+function menu() { stopTimers(); closeBoard(); closeDemo(); Net.close(); $('end').className = ''; myPause = otherPause = false; screen = 'menu'; G.paused = false; G.mode = 'menu'; $('menu').hidden = false; $('hud').hidden = $('end').hidden = true; SFX.music('lobby'); show(); draw(); layout(); }
 function msg(t, s = '', c = '#fff') { $('mt').textContent = t; $('ms').textContent = s; $('mt').style.color = c; $('msg').classList.remove('pop'); void $('msg').offsetWidth; $('msg').classList.add('pop'); }
-function enter(stage) { closeBoard(); SFX.init(); SFX.music(stage); hideTip(); window.focus(); screen = 'fight'; myPause = otherPause = false; $('menu').hidden = $('end').hidden = true; $('end').className = ''; $('hud').hidden = false; if (document.activeElement) document.activeElement.blur(); }
+function enter(stage) { closeBoard(); closeDemo(); SFX.init(); SFX.music(stage); hideTip(); window.focus(); screen = 'fight'; myPause = otherPause = false; $('menu').hidden = $('end').hidden = true; $('end').className = ''; $('hud').hidden = false; if (document.activeElement) document.activeElement.blur(); }
 function startMatch() {
   if (Net.role === 'host') { if (!hostNet() || !Net.ready) { menu(); return note('친구가 준비완료를 누르면 시작할 수 있습니다.'); } matchId = Math.floor(Date.now() / 1000) % 1e8; } wins = [0, 0, 0, 0]; rn = 1; enter(cfg.stage); round();
 }
@@ -79,7 +91,8 @@ const who = team => G.cfg.teams ? (team ? '상대 팀' : '우리 팀') : label(t
 const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, 1500); }, combo = n => { const e = $('combo'); e.textContent = n + '연타!'; e.hidden = false; clearTimeout(ct); ct = setTimeout(() => e.hidden = true, 900); };
 function setupGame() {
   G.on.toast = (t, f) => { const net = G.cfg && G.cfg.net; if (net && (!f || f.pad === 1)) Net.push('t', t); if (!net || !f || f.pad === 0) toast(t); };
-  G.on.combo = f => { if (!f.human) return; if (G.cfg.net && f.pad === 1) Net.push('c', f.combo); else combo(f.combo); };
+  G.on.demo = n => { if (dk) [...$('dk').children].forEach((e, i) => e.classList.toggle('on', dk === 'D' ? n > 0 : i < n)); };
+  G.on.combo = f => { if (!f.human || G.mode !== 'fight') return; if (G.cfg.net && f.pad === 1) Net.push('c', f.combo); else combo(f.combo); };
   G.on.end = (team, why) => {
     stopTimers(); if (team >= 0) wins[team]++; say('E', ['K.O.', '장외!', '시간 종료'].indexOf(why), team); later(() => G.slow = 1, 1500); const done = team >= 0 && wins[team] >= 2 || rn >= 7;
     later(() => { if (!done) { rn++; return round(); } say('C'); const w = wins.indexOf(Math.max(...wins)); if (hostNet()) Net.end(w); showWin(w); }, 3300);
@@ -140,7 +153,7 @@ async function scoreForm(r) {
 }
 function showWin(team) {
   const score = myScore(team);
-  stopTimers(); msg(''); $('hud').hidden = true; $('toast').hidden = $('combo').hidden = true; G.paused = false; const c = G.cfg, L = c.teams ? [team * 2, team * 2 + 1] : [team], F = L.map(i => ({ build: c.builds[i], slot: i })); G.victory(F); layout(); SFX.win(); const b = c.builds[L[0]];
+  stopTimers(); msg(''); $('hud').hidden = true; $('toast').hidden = $('combo').hidden = true; G.paused = false; const c = G.cfg, L = c.teams ? [team * 2, team * 2 + 1] : [team], F = L.map(i => ({ build: c.builds[i], slot: i })); G.victory(F); layout(); SFX.music('win'); const b = c.builds[L[0]];
   dialog('승리', c.teams ? `${who(team)}: ${F.map(f => BY[f.build.body].name).join(', ')}` : `${label(team)}: ${BY[b.body].name} + ${BY[b.arm].name} 팔 + ${BY[b.leg].name} 다리, ${weigh(b)}g` + (c.guest ? '. 친구가 다시 싸우기를 누르면 이어집니다.' : ''), c.guest ? [['조립대로', menu]] : [['다시 싸우기', startMatch], ['조립대로', menu]]); $('end').className = 'win'; if (score) scoreForm(score);
 }
 function dialog(t, p, bs) { $('et').textContent = t; $('ep').textContent = p; $('eb').innerHTML = $('es').innerHTML = ''; $('es').hidden = true; closeBoard(); bs.forEach(([l, f]) => { const b = document.createElement('button'); b.textContent = l; b.onclick = f; $('eb').append(b); }); $('end').hidden = false; }
@@ -156,7 +169,7 @@ function pause() { if (screen !== 'fight' || G.mode !== 'fight' || myPause) retu
 $('menuBtn').onclick = pause;
 const note = t => { const e = $('note'); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, 4500); };
 function drawNet() {
-  const e = $('net'), r = Net.role, B = (t, f, c = '') => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.onclick = () => { SFX.init(); SFX.ui(); f(); }; return b; }, P = t => { const p = document.createElement('p'); p.textContent = t; return p; }; e.innerHTML = ''; $('menu').className = r === 'guest' ? 'guest' : r ? 'host' : '';
+  const e = $('net'), r = Net.role, B = (t, f, c = '') => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.onclick = () => { SFX.init(); SFX.ui(); f(); }; return b; }, P = t => { const p = document.createElement('p'); p.textContent = t; return p; }; e.innerHTML = ''; $('menu').className = (r === 'guest' ? 'guest' : r ? 'host' : '') + (dk ? ' demo' : '');
   const go = $('go'); go.disabled = r === 'host' && !(hostNet() && Net.ready); go.textContent = r === 'guest' ? (Net.ready ? '준비 취소' : '준비완료') : r === 'host' ? (hostNet() ? (Net.ready ? '싸우기' : '친구가 조립하는 중') : '친구를 기다리는 중') : '싸우기';
   if (r === 'guest') { e.append(P(!Net.linked ? '친구에게 연결하는 중입니다.' : Net.ready ? '준비됐습니다. 친구가 싸우기를 누르면 바로 시작합니다.' : '친구 방에 들어왔습니다. 조립을 마치고 준비완료를 누르세요.' + (Net.sel ? ` 장소: ${STAGES[Net.sel].name}` : '')), B('나가기', () => Net.leave())); return; }
   if (r === 'host') {

@@ -15,6 +15,27 @@ const LANG_TABLE = `
 잡기, 던지기|Grab, throw|つかむ・投げる
 잡기|Grab|つかむ
 막기|Block|ガード
+Shift + 스페이스|Shift + Space|Shift + スペース
+뒤로 회피|Back dodge|後ろ回避
+뒤로 훌쩍 물러나며 잠깐 맞지 않는다. 모으던 기도 버리고 피한다.|Hop back and dodge hits for a moment. Works while charging too.|後ろへ飛びのき、一瞬攻撃が当たらない。ため中でも出せる。
+콤보 리스트|Combo list|コンボ一覧
+고르면 내 파이터가 직접 보여 줍니다. 앞 동작이 나가는 동안 다음 버튼을 누르면 이어집니다.|Pick one and your fighter will show it. Press the next button while a move is still going to chain it.|選ぶと自分のファイターが実演します。技が出ている間に次のボタンを押すとつながります。
+기본 콤보|Basic combo|基本コンボ
+잽, 스트레이트, 돌려차기. 상대를 옆으로 날린다.|Jab, straight, roundhouse. Knocks the rival away.|ジャブ、ストレート、回し蹴り。相手を吹き飛ばす。
+앞차기 띄우기|Front kick launcher|前蹴り打ち上げ
+주먹 세 방 뒤 앞차기로 높이 띄운다. 떨어질 때 더 때릴 수 있다.|Three punches, then a front kick that launches high. Hit again on the way down.|パンチ3発から前蹴りで高く浮かせる。落ちてくる所に追撃できる。
+네 박자 어퍼|Four-beat uppercut|4拍子アッパー
+주먹만 네 번. 마지막 어퍼컷으로 턱을 올려 친다.|Four punches, ending in an uppercut to the chin.|パンチだけ4発。最後はアッパーであごを打ち上げる。
+몸통 박치기|Body tackle|体当たり
+온몸으로 들이받아 멀리 밀어낸다. 가장자리에서 좋다.|Ram with your whole body. Great near the edge.|全身でぶつかって遠くへ押し出す。端で有効。
+다리 걸기|Leg sweep|足払い
+낮게 휩쓸어 그 자리에 넘어뜨린다.|A low sweep that drops the rival on the spot.|低く払ってその場に転ばせる。
+회오리 차기|Whirlwind kick|竜巻蹴り
+킥 세 번. 한 바퀴 돌며 가장 멀리 날린다.|Three kicks. A full spin that knocks the rival farthest.|キック3発。一回転して一番遠くへ飛ばす。
+내려찍기|Hammer drop|叩きつけ
+킥으로 열고 주먹을 망치처럼 내리꽂는다. 가장 아프다.|Open with a kick, then drop your fist like a hammer. Hurts the most.|キックから拳をハンマーのように振り下ろす。一番痛い。
+승천 어퍼|Rising uppercut|昇天アッパー
+킥 두 번 뒤 뛰어오르며 친다. 가장 높이 띄운다.|Two kicks, then a leaping uppercut. Launches the highest.|キック2発から跳び上がって打つ。一番高く浮かせる。
 좌/우클릭 꾹|Hold click|クリック長押し
 기 모으기|Charge|ため攻撃
 일시정지|Pause|一時停止
@@ -219,6 +240,7 @@ M16×100. 길고 굵은 쇳덩이. 느리지만 맞으면 날아간다.|M16×100
 `;
 // 숫자나 이름이 끼는 문장. $1 은 번역해서, $r1 은 그대로 넣는다. 위에서부터 먼저 맞는 것을 쓴다
 const LANG_RULES = [
+  [/^([PK]{3,4}) (.+)!$/, '$r1 $2!', '$r1 $2!'],
   [/^(.+) · (우리 편|상대)$/, '$1 · $2', '$1 · $2'],
   [/^\/ (\d+)g, (-?\d+)g 남음$/, '/ $r1g, $r2g left', '/ $r1g、残り$r2g'],
   [/^(\d+)g 초과$/, '$r1g over', '$r1gオーバー'],

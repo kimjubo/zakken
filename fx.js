@@ -1,14 +1,17 @@
 // 소리(합성음)와 종이 조각, 만화 글자 효과
 const SFX = (() => {
-  let ac, out, mus, nb, on = true, timer, next = 0;
+  let ac, out, mus, hits, bus, nb, on = true, timer, next = 0;
   try { on = localStorage.getItem('junk-mute') !== '1'; } catch (e) {}
   function init() {
     if (ac) { ac.resume && ac.resume().catch(() => {}); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    ac = new A(); out = ac.createGain(); out.gain.value = on ? .55 : 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); mus = ac.createGain(); mus.gain.value = .32; mus.connect(out);
+    ac = new A(); out = ac.createGain(); out.gain.value = on ? .55 : 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); bus = out;
+    // 타격음은 음악과 따로 눌러서 그 뒤에 1.4배로 키운다. 같이 누르면 키운 만큼 다시 줄어든다
+    hits = ac.createGain(); hits.gain.value = out.gain.value; const hc = ac.createDynamicsCompressor(), up = ac.createGain(); up.gain.value = HIT; hits.connect(hc); hc.connect(up); up.connect(ac.destination); mus = ac.createGain(); mus.gain.value = .32; mus.connect(out);
     nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; if (now) music(now);
   }
-  function tone(f, t, vol, type = 'sine', f2 = f, at = ac.currentTime, dst = out) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), at + t); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + t); o.connect(g); g.connect(dst); o.start(at); o.stop(at + t + .02); }
-  function noise(t, vol, f, q = 1, type = 'bandpass', at = ac.currentTime, dst = out) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + t); s.connect(b); b.connect(g); g.connect(dst); s.start(at, Math.random() * .5); s.stop(at + t); }
+  function tone(f, t, vol, type = 'sine', f2 = f, at = ac.currentTime, dst = bus) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), at + t); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + t); o.connect(g); g.connect(dst); o.start(at); o.stop(at + t + .02); }
+  function noise(t, vol, f, q = 1, type = 'bandpass', at = ac.currentTime, dst = bus) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + t); s.connect(b); b.connect(g); g.connect(dst); s.start(at, Math.random() * .5); s.stop(at + t); }
+  const HIT = 1.4, loud = f => (...a) => { bus = hits; try { f(...a); } finally { bus = out; } };
   const mats = {
     paper: v => { noise(.13, v * .9, 2600, .7); noise(.07, v * .6, 900, .8); }, metal: v => { for (const f of [820, 1370, 2210]) tone(f * rnd(.93, 1.07), .3, v * .16, 'triangle'); noise(.05, v * .5, 4200, 1); },
     plastic: v => { tone(rnd(330, 420), .09, v * .4, 'square', 160); noise(.05, v * .5, 1900, 1); }, rubber: v => { tone(520, .16, v * .3, 'sawtooth', 1250); tone(1250, .2, v * .16, 'sawtooth', 480, ac.currentTime + .13); },
@@ -19,8 +22,9 @@ const SFX = (() => {
     snap() { noise(.05, 1, 3200, .8); tone(900, .07, .5, 'square', 130); noise(.2, .5, 1700, 1, 'bandpass', ac.currentTime + .05); }, crumple() { for (let i = 0; i < 5; i++) noise(.05, .5, rnd(1800, 4200), 1, 'bandpass', ac.currentTime + i * .035); },
     jump() { tone(260, .13, .2, 'triangle', 520); }, land(v) { tone(110, .1, v, 'sine', 50); noise(.05, v * .5, 500, 1); }, grab() { tone(600, .06, .22, 'triangle', 900); }, ui() { tone(720, .05, .16, 'triangle', 940); }, no() { tone(170, .14, .25, 'square', 120); },
     charge(u) { tone(180 + 420 * u, .13, .13 + .1 * u, 'sawtooth', 230 + 520 * u); }, full() { tone(880, .35, .3, 'triangle', 1760); tone(1320, .4, .18, 'sine', 2640); },
-    bell() { for (const f of [880, 1320, 1760]) tone(f, .8, .16); }, ko() { tone(90, .9, .9, 'sine', 32); noise(.6, .6, 500, .6); for (const f of [440, 587, 740]) tone(f, 1.2, .14, 'triangle'); }, win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, .2, 'triangle', f, ac.currentTime + i * .12)); },
+    bell() { for (const f of [880, 1320, 1760]) tone(f, .8, .16); }, ko() { tone(90, .9, .9, 'sine', 32); noise(.6, .6, 500, .6); for (const f of [440, 587, 740]) tone(f, 1.2, .14, 'triangle'); },
   };
+  for (const k of ['hit', 'block', 'snap']) S[k] = loud(S[k]);
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   // 대기실 음악: 150BPM 신디사이저 곡(자작). 드럼 + 16분 베이스 + 아르페지오 + 멜로디, 16마디 반복
   const ROOT = [40, 40, 36, 38, 40, 40, 43, 35], THIRD = [3, 3, 4, 4, 3, 3, 4, 3]; // Em Em C D Em Em G Bm
@@ -48,12 +52,12 @@ const SFX = (() => {
     };
     run(); timer = setInterval(run, 180);
   }
-  const VOL = { lobby: .85, playground: .62, living: .62, school: .85 };
+  const VOL = { lobby: .85, playground: .62, living: .62, school: .85, win: .8 };
   let now = null; function music(go) {
     now = go; clearInterval(timer); if (!ac) return; if (mus) { mus.disconnect(); mus = ac.createGain(); mus.gain.value = VOL[go] || .6; mus.connect(out); } if (!go) return; if (go === 'lobby') return lobby();
     const tr = TRACKS[go]({ ac, tone, noise, hz }, mus); let k = 0; next = ac.currentTime + .1; const run = () => { if (next < ac.currentTime - .3) next = ac.currentTime + .05; while (next < ac.currentTime + .9) { tr.step(k++, next); next += tr.st; } }; run(); timer = setInterval(run, 150);
   }
-  const api = { init, music, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = on ? .55 : 0; try { localStorage.setItem('junk-mute', on ? '0' : '1'); } catch (e) {} return on; } };
+  const api = { init, music, get on() { return on; }, toggle() { on = !on; if (out) out.gain.value = hits.gain.value = on ? .55 : 0; try { localStorage.setItem('junk-mute', on ? '0' : '1'); } catch (e) {} return on; } };
   for (const k in S) api[k] = (...a) => { if (api.tap) api.tap(k, a); if (ac && on && ac.state === 'running') try { S[k](...a); } catch (e) {} };
   return api;
 })();

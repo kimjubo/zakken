@@ -67,6 +67,25 @@ const TRACKS = (() => {
       if (bar % 8 === 0 && i === 0) for (const [m, v] of [[1, .22], [2.4, .12], [3.9, .07]]) K.tone(293.7 * m, 3, v, 'sine', 293.7 * m, t, hall); // 종
     } };
   };
+  // 승리: 132BPM 라장조. 두 마디 팡파르 뒤에 손뼉과 작은북이 붙는 금관 행진곡, 16마디 반복
+  const FAN = [[[0,69,2],[2,69,1],[3,69,1],[4,74,4],[8,78,2],[10,76,2],[12,78,4]],[[0,81,8],[8,76,2],[10,78,2],[12,81,4]]];
+  const WC = [[50,54,57],[43,47,50],[45,49,52],[50,54,57],[47,50,54],[43,47,50],[45,49,52],[50,54,57],[43,47,50],[45,49,52],[42,45,49],[47,50,54],[43,47,50],[45,49,52],[50,54,57],[50,54,57]];
+  const WM = [[[0,78,3],[3,78,1],[4,81,4],[8,78,2],[10,76,2],[12,74,4]],[[0,79,3],[3,79,1],[4,83,4],[8,81,2],[10,79,2],[12,83,4]],[[0,81,6],[6,79,2],[8,76,4],[12,73,4]],[[0,74,2],[2,76,2],[4,78,2],[6,79,2],[8,81,8]],[[0,83,3],[3,83,1],[4,86,4],[8,83,2],[10,81,2],[12,78,4]],[[0,79,4],[4,83,4],[8,86,6],[14,83,2]],[[0,85,4],[4,83,2],[6,81,2],[8,79,4],[12,76,4]],[[0,74,4],[4,78,2],[6,81,2],[8,86,8]],
+    [[0,83,6],[6,81,2],[8,79,4],[12,83,4]],[[0,85,6],[6,83,2],[8,81,8]],[[0,81,3],[3,78,1],[4,85,4],[8,81,4],[12,78,4]],[[0,86,6],[6,85,2],[8,83,8]],[[0,83,2],[2,86,2],[4,88,4],[8,86,2],[10,83,2],[12,79,4]],[[0,81,2],[2,83,2],[4,85,4],[8,88,6],[14,85,2]],[[0,86,3],[3,86,1],[4,90,4],[8,86,4],[12,81,4]],[[0,86,2],[3,86,1],[4,86,8],[12,81,4]]];
+  const win = (K, out) => {
+    const st = 60 / 132 / 4, room = K.hall(1.3, .3, out), lead = K.filt('lowpass', 3400, .8, out), horn = K.filt('lowpass', 1700, .8, out); lead.connect(room); horn.connect(room);
+    const brass = (n, t, len, v, dst) => { for (const d of [-7, 7]) K.o(n, t, len, v, dst, { det: d, a: .02, r: .05, vib: len > .5 ? 14 : 0 }); };
+    const snare = (t, v) => { K.noise(.1, v, 2100, .7, 'bandpass', t, out); K.noise(.05, v * .6, 5600, .8, 'highpass', t, out); };
+    return { st, step(k, t) {
+      const i = k % 16, intro = k < 32, bar = intro ? k >> 4 : ((k - 32) >> 4) % 16, c = intro ? [[50,54,57],[45,49,52]][bar] : WC[bar], B = !intro && bar > 7;
+      for (const [, n, l] of at16((intro ? FAN : WM)[bar], i)) { brass(n, t, l * st * .88, .12, lead); brass(n - 12, t, l * st * .88, intro ? .1 : .055, horn); if (!intro) K.o(n + 12, t, l * st * .5, .05, room, { type: 'triangle', a: .004, r: .12 }); }
+      if (intro) { if (i === 0) { K.tone(120, .4, .8, 'sine', 48, t, out); K.noise(1.1, .32, 5200, .5, 'highpass', t, out); for (const n of c) brass(n + 12, t, st * 14, .05, horn); } if (bar && i > 7) snare(t, .16 + (i - 8) * .045); return; }
+      if (i % 4 === 0) { K.tone(140, .13, .75, 'sine', 45, t, out); K.o(c[0] - (i % 8 ? 5 : 0), t, st * 2.6, .3, out, { type: 'triangle' }); K.o(c[0] - (i % 8 ? 5 : 0), t, st * 2.2, .07, horn, { type: 'square' }); }
+      if (i % 8 === 4) { snare(t, .42); for (const d of [0, .012, .025]) K.noise(.07, .26, 1300, 1.4, 'bandpass', t + d, out); } else if (bar % 4 === 3 && i > 11 || i === 7 || i === 15) snare(t, .2);
+      if (i % 4 === 2) for (const n of c) brass(n + 12, t, st * 1.1, .05, horn); K.noise(i % 2 ? .018 : .035, i % 4 === 2 ? .2 : .09, 8200, .9, 'highpass', t, out);
+      if (B && i % 2 === 0) K.o(c[(i / 2) % 3] + 36, t, st * .8, .05, room, { type: 'triangle', a: .003, r: .1 }); if (bar % 8 === 0 && i === 0) K.noise(1.2, .3, 5200, .5, 'highpass', t, out);
+    } };
+  };
   const mk = f => (tools, out) => f(kit(tools), out);
-  return { playground: mk(playground), living: mk(living), school: mk(school) };
+  return { playground: mk(playground), living: mk(living), school: mk(school), win: mk(win) };
 })();
