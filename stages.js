@@ -1,4 +1,4 @@
-// 스테이지: 놀이터 / 거실 / 교실 + 조립대. 각각 방해 요소가 하나씩 있다.
+// 스테이지: 놀이터 / 거실 / 교실 / 과자 판 / 피아노 + 조립대. 각각 방해 요소가 하나씩 있다.
 const noiseTex = (key, base, dots, rep, n = 9000, sz = 2) => tex(key, () => ctex(512, 512, (c, w, h) => {
   c.fillStyle = base; c.fillRect(0, 0, w, h);
   for (let i = 0; i < n; i++) { c.fillStyle = dots[i % dots.length]; c.globalAlpha = .35; c.fillRect(Math.random() * w, Math.random() * h, sz, sz); } c.globalAlpha = 1;
@@ -41,6 +41,23 @@ function wormhole() {
         gl_FragColor=vec4(c*a,a);}` })); m.frustumCulled = false; m.renderOrder = 2; // 앞면에 가린 뒤쪽 선이 비치지 않게, 색 없이 깊이만 먼저 그린다
   const d = new T.Mesh(m.geometry, new T.MeshBasicMaterial({ colorWrite: false, transparent: true, side: T.DoubleSide })); d.frustumCulled = false; d.renderOrder = 1; m.add(d); return m;
 }
+// 로고 뒤 휘광. 화면 좌표에 바로 그리되 깊이는 캐릭터 바로 뒤에 두어서 캐릭터를 덮지 않는다
+function logoGlow() {
+  const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new T.Vector2() }, s: { value: new T.Vector2() }, z: { value: .9 }, t: { value: 0 } },
+    vertexShader: 'uniform vec2 c,s;uniform float z;varying vec2 q;void main(){q=position.xy*1.4;gl_Position=vec4(c+q*s,z,1.);}',
+    fragmentShader: `varying vec2 q;uniform float t;vec4 o;
+      void lay(vec3 c,float a){a=clamp(a,0.,1.);float n=a+o.a*(1.-a);o=vec4((c*a+o.rgb*o.a*(1.-a))/max(n,1e-4),n);}
+      float ray(vec2 p,float a,float k){float x=fract((atan(p.y,p.x)+a)/6.2832*k);return smoothstep(.0,.06,x)*(1.-smoothstep(.1,.26,x));}
+      void main(){o=vec4(0.);float b=.5+.5*sin(t*.92);float h=length(q/vec2(.95,.56))/(.93+.14*b);
+        vec3 hc=mix(vec3(1.,.93,.7),vec3(1.,.55,.24),smoothstep(0.,.26,h));hc=mix(hc,vec3(1.,.27,.75),smoothstep(.26,.52,h));hc=mix(hc,vec3(.35,.86,1.),smoothstep(.52,.76,h));
+        float ha=h<.26?mix(.95,.6,h/.26):h<.52?mix(.6,.32,(h-.26)/.26):h<.76?mix(.32,.12,(h-.52)/.24):mix(.12,0.,min(1.,(h-.76)/.24));lay(hc,ha*(.84+.16*b));
+        float r=length(q),f1=(1.-smoothstep(.2,1.,r))*.85,f2=(1.-smoothstep(.16,.82,r))*.65;
+        lay(vec3(1.,.94,.75),ray(q,t*.137,9.)*f1);lay(vec3(1.,.6,.85),ray(q,t*.137+.36,9.)*f1*.75);lay(vec3(1.,.94,.75),ray(q,-t*.2,7.)*f2);
+        float w=.8+.24*sin(t*1.5),e=length(q/vec2(1.35*w,.026));lay(mix(vec3(1.),vec3(.4,.8,1.),smoothstep(0.,.5,e)),(1.-smoothstep(0.,1.,e))*w);
+        for(int i=0;i<3;i++){float k=float(i);vec2 p=i==0?vec2(-.445,.235):i==1?vec2(.415,.195):vec2(.485,-.165);float g=.5+.5*sin(t*2.17+k*2.4),d=length(q-p)/(.02+.07*g);lay(vec3(1.,.95,.75),(1.-smoothstep(0.,1.,d))*g);}
+        gl_FragColor=o;}` })); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; const v = V();
+  m.onBeforeRender = (r, sc, cam) => { const d = cam.position.distanceTo(v.set(0, 1.4, 0)) + 2; m.material.uniforms.z.value = v.set(0, 0, -d).applyMatrix4(cam.projectionMatrix).z; }; return m;
+}
 const PG = 1.6; // 놀이터 가로세로 배율
 const STAGES = {
   bench: {
@@ -52,9 +69,9 @@ const STAGES = {
       put(J('ruler'), -3.4, .06, -2.2, .7); put(J('brush'), 3.3, .12, -2.7, -.6); put(J('sharp'), -2.7, .26, 1.3, .4); put(J('eraser'), 2.6, .22, .9, -.9); put(J('key'), -4.6, .08, .6, 1.9);
       put(J('brick'), 4.3, .3, -.6, .5, 0); put(J('dice'), 1.9, .34, 2.1, .4, 0);
       const tp = buildBody('tape').g; tp.children.filter(c => c.type === 'Group').forEach(c => tp.remove(c)); tp.children.splice(-2); tp.scale.setScalar(1.5); put(tp, -5.6, .5, -4.5, 0);
-      S.hole = wormhole(); S.hole.position.set(0, .012, -27); g.add(S.hole);
+      S.hole = wormhole(); S.hole.position.set(0, .012, -27); g.add(S.hole); S.glow = logoGlow(); g.add(S.glow);
     },
-    update(dt, S, game) { if (!game.calm) S.hole.material.uniforms.t.value += dt; },
+    update(dt, S, game) { if (!game.calm) { S.hole.material.uniforms.t.value += dt; S.glow.material.uniforms.t.value += dt; } },
   },
   playground: {
     name: '놀이터', note: '축구공이 굴러온다', plates: [{ x: 0, z: 0, w: 19.4, d: 12.4, y: 0 }, { x: -6.7, z: -3.3, w: 6, d: 5.8, y: .85 }, { x: 5.4, z: -3.6, w: 8.6, d: 5.2, y: .95 }, { x: 8, z: -4.5, w: 3.4, d: 3.4, y: 1.85 }].map(p => ({ x: p.x * PG, z: p.z * PG, w: p.w * PG, d: p.d * PG, y: p.y })), items: 11, half: 23, sun: ['#fff0d2', 2.5, [9, 16, 8]], hemi: ['#bfe3ff', '#b48a55', .7], fog: ['#c9ecff', 46, 105],
@@ -166,5 +183,76 @@ const STAGES = {
     },
     reset() {}, update() {},
   },
+  snack: {
+    name: '과자 판', note: '가장자리부터 부서져 우유에 빠진다', plates: [], fall: true, splash: -6.3, items: 6, sun: ['#fff1d6', 2.4, [7, 16, 8]], hemi: ['#e6f6ff', '#c9a072', .78], fog: ['#cfeee6', 45, 105],
+    junk: ['cap', 'marble', 'dice', 'acorn', 'comb'], big: ['mug', 'pan', 'water'],
+    build(g, S) {
+      // 크래커 8 x 5 장. 상태 S.tile: 0 멀쩡, 1 흔들림, 2 떨어짐
+      S.cell = []; for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) S.cell.push({ x: (c - 3.5) * 2.6, z: (r - 2) * 2.5, w: 2.6, d: 2.5, y: 0, i: S.cell.length, c, r }); S.tile = S.cell.map(() => 0); S.fallT = S.cell.map(() => 0);
+      const top = tex('cracker', () => ctex(256, 256, (c, w, h) => { c.fillStyle = '#eab65f'; c.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { c.fillStyle = ['rgba(190,120,40,.22)', 'rgba(255,226,150,.3)', 'rgba(160,90,25,.16)'][i % 3]; c.beginPath(); c.arc(Math.random() * w, Math.random() * h, rnd(2, 9), 0, 7); c.fill(); } c.strokeStyle = 'rgba(150,84,24,.75)'; c.lineWidth = 15; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = 'rgba(120,66,18,.8)'; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { c.beginPath(); c.arc(56 + x * 72, 56 + y * 72, 7, 0, 7); c.fill(); } c.fillStyle = '#fffdf4'; for (let i = 0; i < 26; i++) c.fillRect(rnd(24, 226), rnd(24, 226), 6, 6); }));
+      const side = M('#c98a3a', .9), im = S.mesh = new T.InstancedMesh(box(2.54, .6, 2.44), [side, side, M('#fff', .8, 0, top), side, side, side], 40); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; for (let i = 0; i < 40; i++) im.setColorAt(i, new T.Color('#fff')); g.add(im);
+      // 가운데를 받치는 과자 통
+      const band = tex('tin', () => ctex(512, 256, c => { c.fillStyle = '#e2413a'; c.fillRect(0, 0, 512, 256); c.fillStyle = '#ffd23c'; c.fillRect(0, 26, 512, 16); c.fillRect(0, 214, 512, 16); c.fillStyle = '#fff'; c.font = '104px ' + FONT; c.textAlign = 'center'; for (const x of [128, 384]) c.fillText('크래커', x, 164); }));
+      g.add(mesh(cyl(3.6, 3.6, 8, 36), M('#fff', .4, 0, band), 0, -4.7, 0), mesh(cyl(3.75, 3.75, .4, 36), M('#d7dbe2', .3, .8), 0, -.8, 0));
+      // 우유 그릇과 시리얼
+      const milk = flat(mesh(new T.CircleGeometry(18.6, 56), M('#fffaf0', .25), 0, -6.4, 0)); milk.rotation.x = -Math.PI / 2; g.add(milk);
+      g.add(mesh(new T.CylinderGeometry(19.4, 11, 8, 56, 1, true), M('#2f7ff0', .35, 0, null, { side: T.DoubleSide }), 0, -9, 0)); const rim = mesh(new T.TorusGeometry(19.2, .5, 12, 64), M('#ffffff', .3), 0, -5, 0); rim.rotation.x = Math.PI / 2; g.add(rim);
+      for (let i = 0; i < 34; i++) { const a = i * 2.4, r = 5.5 + (i * 3.7) % 12, m = mesh(new T.TorusGeometry(.62, .27, 8, 16), M(['#ffb03b', '#ff6f7d', '#7fc8f8', '#9bd770'][i % 4], .8), Math.cos(a) * r, -6.25, Math.sin(a) * r); m.rotation.set(Math.PI / 2 + rnd(-.3, .3), rnd(-.3, .3), 0); g.add(m); }
+      // 식탁, 벽, 우유갑, 과자 단지
+      const cloth = tex('cloth', () => ctex(256, 256, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256); c.fillStyle = 'rgba(255,120,90,.5)'; c.fillRect(0, 0, 128, 256); c.fillRect(0, 0, 256, 128); }, [16, 12]));
+      const tb = flat(mesh(new T.PlaneGeometry(130, 90), M('#fff', .9, 0, cloth), 0, -13, 0)); tb.rotation.x = -Math.PI / 2; g.add(tb);
+      const wt = tex('ktile', () => ctex(256, 256, c => { c.fillStyle = '#e9fbf6'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#bfe8dd'; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) c.fillRect(i * 128 + 5, j * 128 + 5, 118, 118); }, [14, 7])); g.add(flat(mesh(new T.PlaneGeometry(140, 70), M('#fff', .35, 0, wt), 0, 18, -38)));
+      const label = tex('carton', () => ctex(256, 384, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 384); c.fillStyle = '#1f6fe5'; c.fillRect(0, 250, 256, 134); c.beginPath(); c.arc(70, 256, 52, 0, 7); c.arc(170, 262, 66, 0, 7); c.fill(); c.font = '110px ' + FONT; c.textAlign = 'center'; c.fillText('우유', 128, 150); }));
+      const mk = new T.Group(); mk.position.set(-17, -13, -26); mk.rotation.y = .35; const wh = M('#fff', .6); mk.add(mesh(box(10, 20, 10), [wh, wh, wh, wh, M('#fff', .6, 0, label), wh], 0, 10, 0)); const rf = mesh(new T.CylinderGeometry(5.8, 5.8, 10, 3), M('#1f6fe5', .6), 0, 21.8, 0); rf.rotation.set(0, 0, Math.PI / 2); mk.add(rf); g.add(mk);
+      g.add(mesh(cyl(6, 6, 13, 28), M('#ff9fb8', .35), 18, -6.5, -27), mesh(cyl(6.4, 6.4, 1.6, 28), M('#fff4e2', .4), 18, .8, -27), mesh(new T.SphereGeometry(1.4, 16, 12), M('#e2413a', .4), 18, 2.8, -27)); for (let i = 0; i < 6; i++) { const m = mesh(cyl(4, 4, 1.3, 24), M(i % 2 ? '#8a5228' : '#fff1d8', .9), 3 + (i % 3) * .3, -12.3 + i * 1.3, -28); g.add(m); }
+    },
+    reset(S) {
+      S.tile.fill(0); S.fallT.fill(0); S.sig = ''; S.t = 9; S.said = false; const rank = p => (p.c % 7 === 0 && p.r % 4 === 0 ? 0 : p.c % 7 === 0 || p.r % 4 === 0 ? 1 : p.c === 1 || p.c === 6 ? 2 : 9) + Math.random() * .9; // 모서리, 바깥 줄, 그 안쪽 순서. 가운데 12장은 끝까지 남는다
+      S.order = S.cell.map(p => [rank(p), p.i]).filter(a => a[0] < 9).sort((a, b) => a[0] - b[0]).map(a => a[1]); S.warn = []; STAGES.snack.sync(S); STAGES.snack.look(0, S);
+    },
+    sync(S) { const k = S.tile.map(v => +(v > 1)).join(''); if (k === S.sig) return; S.sig = k; S.on = S.cell.filter(p => S.tile[p.i] < 2).sort((a, b) => a.x * a.x + a.z * a.z - b.x * b.x - b.z * b.z); STAGES.snack.plates = S.on; STAGES.snack.live = S; },
+    unsafe(x, z) { const S = STAGES.snack.live, c = Math.floor(x / 2.6 + 4), r = Math.floor(z / 2.5 + 2.5); return !!S && c >= 0 && c < 8 && r >= 0 && r < 5 && S.tile[r * 8 + c] > 0; },
+    update(dt, S, game) {
+      if (!game.live) return; if ((S.t -= dt) < 0 && S.order.length) { const i = S.order.shift(); S.t = 1.5; S.tile[i] = 1; S.warn.push({ i, t: 1.6 }); SFX.crumple(); if (!S.said) { S.said = true; game.toast('가장자리가 부서진다!'); } }
+      for (const w of S.warn) if ((w.t -= dt) < 0) {
+        const p = S.cell[w.i]; S.tile[w.i] = 2; STAGES.snack.sync(S); SFX.snap(); game.fx.scraps(V(p.x, .1, p.z), ['#eab65f', '#c98a3a', '#ffe2a0'], 14, 5); game.fx.word('뽀각', V(p.x, .6, p.z), 1.1, '#ffffff');
+        for (const o of [...game.fighters, ...game.props]) if (!game.inside(o.pos.x, o.pos.z)) o.sink = true; // 딛고 있던 바닥이 사라지면 같이 떨어진다
+      } S.warn = S.warn.filter(w => w.t >= 0);
+    },
+    look(dt, S) {
+      STAGES.snack.sync(S); S.clock = (S.clock || 0) + dt; const m = S.m4 = S.m4 || new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), c = new T.Color(), v = V(), one = V(1, 1, 1);
+      S.cell.forEach((p, i) => { const s = S.tile[i], f = S.fallT[i] = s > 1 ? S.fallT[i] + dt : 0, sh = s === 1 ? 1 : 0, y = -.3 - 9.5 * f * f - sh * .05; v.set(p.x + sh * Math.sin(S.clock * 47 + i) * .05, Math.max(-20, y), p.z + sh * Math.cos(S.clock * 41 + i) * .05); q.setFromEuler(e.set(f * (i % 3 - 1) * 1.6 + sh * Math.sin(S.clock * 33) * .02, 0, f * (i % 2 ? 1.9 : -1.9))); m.compose(v, q, one); S.mesh.setMatrixAt(i, m); S.mesh.setColorAt(i, c.set(sh ? (Math.sin(S.clock * 16) > 0 ? '#ff8a6a' : '#ffd0b0') : '#fff')); });
+      S.mesh.instanceMatrix.needsUpdate = S.mesh.instanceColor.needsUpdate = true;
+    },
+  },
+  piano: {
+    name: '피아노', note: '밟으면 소리 나는 건반', fall: true, items: 7, sun: ['#ffe9c8', 2.5, [-6, 16, 9]], hemi: ['#ffd9d0', '#5a2a33', .8], fog: ['#4a1626', 40, 110],
+    // 흰 건반 8개, 그 위로 올라온 검은 건반 5개, 뒤쪽 악보대 턱
+    plates: [{ x: 0, z: 0, w: 20.8, d: 11.6, y: 0 }, ...[-7.8, -5.2, 0, 2.6, 5.2].map(x => ({ x, z: -3.75, w: 1.5, d: 4.1, y: .55, k: 1 })), { x: 0, z: -7.1, w: 20.8, d: 2.6, y: 1 }],
+    junk: ['ruler', 'eraser', 'chalk', 'brush', 'key', 'remote'], big: ['dict', 'pcase', 'flask'],
+    build(g, S) {
+      const ivory = M('#efe8d8', .32), side = M('#e6dcc8', .6), ebony = M('#1b1b22', .25), lac = M('#121218', .22, .1), gold = M('#e0b04a', .3, .85), PL = STAGES.piano.plates; S.keys = [];
+      for (let i = 0; i < 8; i++) { const k = mesh(box(2.52, .7, 11.6), [side, side, ivory, side, ivory, side], (i - 3.5) * 2.6, -.35, 0); k.userData = { y: -.35, n: [60, 62, 64, 65, 67, 69, 71, 72][i] }; S.keys.push(k); g.add(k); }
+      PL.filter(p => p.k).forEach((p, i) => { const k = mesh(box(p.w, .85, p.d), ebony, p.x, p.y - .425, p.z); k.userData = { y: p.y - .425, n: [61, 63, 66, 68, 70][i] }; S.keys.push(k); g.add(k); });
+      const L = PL[PL.length - 1]; g.add(mesh(box(L.w, 5, L.d), lac, 0, L.y - 2.5, L.z), mesh(box(L.w, .1, .22), gold, 0, L.y, L.z + L.d / 2 - .1), mesh(box(20.8, .25, 11), M('#c2263a', 1), 0, -.85, .1), mesh(box(22, 3.2, 13), lac, 0, -2.6, -.9), mesh(box(22.6, .16, 13.4), gold, 0, -4.2, -.9));
+      for (const x of [-9.4, 9.4]) g.add(mesh(cyl(.7, .5, 11, 18), lac, x, -9.6, 3.6), mesh(cyl(.72, .72, .5, 18), gold, x, -14.6, 3.6)); g.add(mesh(box(26, 20, 6), lac, 0, -5, -12)); g.add(mesh(box(26, 9.6, .8), lac, 0, 7.6, -11.6), mesh(box(26.6, .5, 1.6), gold, 0, 12.6, -11.6));
+      const sheet = tex('sheet', () => ctex(1024, 512, c => { c.fillStyle = '#fffdf3'; c.fillRect(0, 0, 1024, 512); c.strokeStyle = '#c9bfa8'; c.lineWidth = 4; c.beginPath(); c.moveTo(512, 0); c.lineTo(512, 512); c.stroke(); c.strokeStyle = c.fillStyle = '#22222b'; c.lineWidth = 2; c.font = '44px ' + FONT; c.textAlign = 'center'; c.fillText('난투 행진곡', 256, 62); c.fillText('아주 세게', 768, 62); for (const X of [40, 552]) for (let s = 0; s < 4; s++) { const y0 = 112 + s * 98; for (let l = 0; l < 5; l++) { c.beginPath(); c.moveTo(X, y0 + l * 11); c.lineTo(X + 432, y0 + l * 11); c.stroke(); } for (let n = 0; n < 9; n++) { const x = X + 40 + n * 45, y = y0 + 44 - ((n * 5 + s * 3) % 8) * 5.5; c.beginPath(); c.ellipse(x, y, 8, 6, -.4, 0, 7); c.fill(); c.fillRect(x + 6, y - 34, 2.6, 34); if (n % 3 === 0) c.fillRect(x + 6, y - 34, 45, 5); } } }));
+      const sm = mesh(box(15, 7.5, .16), [ivory, ivory, ivory, ivory, M('#fff', .85, 0, sheet), ivory], 0, 5.2, -10.6); sm.rotation.x = -.14; g.add(sm);
+      // 메트로놈, 촛대
+      const mt = new T.Group(); mt.position.set(-10.4, 1.4, -10.4); mt.add(mesh(new T.CylinderGeometry(.6, 1.7, 5, 4), M('#8a4b25', .5), 0, 2.4, 0)); mt.children[0].rotation.y = Math.PI / 4; g.add(mt); S.arm = new T.Group(); S.arm.position.set(-10.4, 2.2, -9); S.arm.add(mesh(cyl(.06, .06, 4.4, 8), gold, 0, 2.2, 0), mesh(box(.6, .5, .2), gold, 0, 3.1, 0)); g.add(S.arm);
+      for (const [dx, h] of [[-1, 2.2], [0, 3.2], [1, 2.2]]) g.add(mesh(cyl(.26, .26, h, 12), M('#fff4e2', .7), 10.6 + dx, 2.6 + h / 2, -10.4), flat(mesh(new T.SphereGeometry(.24, 10, 8), new T.MeshBasicMaterial({ color: '#ffd76b' }), 10.6 + dx, 2.95 + h, -10.4))); g.add(mesh(box(3, .3, .5), gold, 10.6, 2.5, -10.4), mesh(cyl(.2, .5, 1.6, 12), gold, 10.6, 1.7, -10.4));
+      // 무대: 마루, 붉은 커튼, 조명 줄
+      const fl = flat(mesh(new T.PlaneGeometry(130, 90), M('#fff', .5, 0, woodTex('stagefl', '#8a4f2c', '#7c4526', 8, [6, 4])), 0, -15, 0)); fl.rotation.x = -Math.PI / 2; g.add(fl);
+      const cg = new T.PlaneGeometry(130, 62, 180, 1), cp = cg.attributes.position; for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(cp.getX(i) * 1.15) * 1.1 + Math.sin(cp.getX(i) * .37) * .8); cg.computeVertexNormals(); g.add(flat(mesh(cg, M('#b3182f', .85), 0, 14, -34)));
+      for (let i = 0; i < 9; i++) { const b = flat(mesh(new T.SphereGeometry(4.6, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M(i % 2 ? '#d22a40' : '#c01f36', .8, 0, null, { side: T.DoubleSide }), -32 + i * 8, 31, -31)); b.scale.set(1, 1.1, .5); g.add(b); } g.add(mesh(box(80, 1, 1), gold, 0, 31.4, -30));
+      for (const s of [-1, 1]) for (let k = 0; k < 7; k++) g.add(flat(mesh(new T.SphereGeometry(.7, 12, 8), new T.MeshBasicMaterial({ color: '#ffe7a8' }), s * 27, -8 + k * 5.4, -30)));
+    },
+    reset(S) { S.was = {}; S.quiet = {}; },
+    on(S, f) { if (!f.alive || !f.grounded || f.state === 'out') return -1; const p = f.pos, P = STAGES.piano.plates; for (let i = 0; i < 5; i++) { const b = P[i + 1]; if (Math.abs(p.x - b.x) < b.w / 2 && Math.abs(p.z - b.z) < b.d / 2) return 8 + i; } return Math.abs(p.z) > 5.8 ? -1 : clamp(Math.floor(p.x / 2.6 + 4), 0, 7); },
+    update(dt, S, game) {
+      if (!game.live) return; for (const f of game.fighters) { const k = STAGES.piano.on(S, f), n = f.slot; S.quiet[n] = (S.quiet[n] || 0) - dt; if (k !== S.was[n]) { S.was[n] = k; if (k >= 0 && S.quiet[n] < 0) { S.quiet[n] = .16; SFX.key(S.keys[k].userData.n); if (Math.random() < .45) game.fx.word('♪', V(f.pos.x, f.pos.y - f.standY() + .5, f.pos.z + .9), .8, k > 7 ? '#ffd23c' : '#ffffff'); } } }
+    },
+    look(dt, S, game) { const down = new Set(game.fighters.map(f => STAGES.piano.on(S, f))), k = 1 - Math.exp(-dt * 26); S.keys.forEach((m, i) => { m.position.y += (m.userData.y - (down.has(i) ? .13 : 0) - m.position.y) * k; }); S.t = (S.t || 0) + dt; S.arm.rotation.z = Math.sin(S.t * 5.7) * .42; },
+  },
 };
-const STAGE_IDS = ['playground', 'living', 'school'];
+const STAGE_IDS = ['playground', 'living', 'school', 'snack', 'piano'];

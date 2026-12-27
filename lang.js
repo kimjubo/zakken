@@ -159,6 +159,11 @@ Esc를 누르면 바로 이어서 싸웁니다.|Press Esc to jump back in.|Esc�
 청소기 터보 모드!|Vacuum turbo mode!|掃除機ターボモード!
 교실|Classroom|教室
 높이가 다른 책상 네 개|Four desks of different heights|高さの違う4つの机
+과자 판|Cracker table|クラッカー台
+가장자리부터 부서져 우유에 빠진다|The edges crumble into the milk|端から崩れてミルクに落ちる
+가장자리가 부서진다!|The edge is crumbling!|端が崩れるぞ!
+피아노|Piano|ピアノ
+밟으면 소리 나는 건반|Keys play when you step on them|踏むと音が鳴る鍵盤
 종이컵|Paper cup|紙コップ
 깃털처럼 가볍고 잘 날아간다. 한 대만 맞아도 구겨진다.|Light as a feather and flies far. One hit crumples it.|羽のように軽くてよく飛ぶ。一発でくしゃくしゃ。
 빈 캔|Empty can|空き缶

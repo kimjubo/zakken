@@ -27,7 +27,7 @@ class Room {
   close() { this.beat(); this.dead = true; clearInterval(this.iv); setTimeout(() => this.p.destroy(), 300); }
 }
 const Net = (() => {
-  const ST = ['free', 'attack', 'hurt', 'tumble', 'getup', 'charge', 'ko', 'out', 'dodge'], KINDS = Object.keys(JUNK), SND = ['hit', 'swing', 'block', 'snap', 'crumple', 'jump', 'grab', 'charge', 'full', 'bell', 'ko'], MATS = ['paper', 'metal', 'plastic', 'rubber', 'wood', 'stone'];
+  const ST = ['free', 'attack', 'hurt', 'tumble', 'getup', 'charge', 'ko', 'out', 'dodge'], KINDS = Object.keys(JUNK), SND = ['hit', 'swing', 'block', 'snap', 'crumple', 'jump', 'grab', 'charge', 'full', 'bell', 'ko', 'key'], MATS = ['paper', 'metal', 'plastic', 'rubber', 'wood', 'stone'];
   const r2 = x => Math.round(x * 100) / 100, num = (x, m = 99) => { x = +x; return x === x ? clamp(x, -m, m) : 0; }, enc = new TextEncoder(), size = o => enc.encode(JSON.stringify(o)).length;
   const okBuild = b => b && typeof b === 'object' && BODIES.some(p => p.id === b.body) && LIMBS.some(p => p.id === b.arm) && LIMBS.some(p => p.id === b.leg) && weigh(b) <= LIMIT ? { body: b.body, arm: b.arm, leg: b.leg } : null;
   let room = null, H, G; const N = { link: '', role: null, partner: null, ready: false, match: false, invites: [], okBuild };
@@ -90,7 +90,7 @@ const Net = (() => {
     const s = { t: r2(G.time), l: G.live ? 1 : 0, o: G.over ? 1 : 0, fo: G.focus ? G.focus.slot : -1, p: seats.reduce((a, s, i) => s.gp && !s.left && !s.out ? a | 2 << i : a, H.myPause() ? 1 : 0),
       f: F.map(f => [ST.indexOf(f.state), ...q3([f.pos.x, f.pos.y, f.pos.z]), ...q3([f.q.x, f.q.y, f.q.z, f.q.w]), Math.round(f.yaw * 100), ...q3([f.vel.x, f.vel.y, f.vel.z], 10), Math.round(Math.max(0, f.hp) * 10), f.grounded ? 1 : 0, f.inv > 0 ? 1 : 0, f.state === 'charge' ? (f.chg.k === 'kick' ? 1 : 0) + (f.chg.full ? 2 : 0) + 4 * Math.round(Math.min(2, f.chg.t) * 20) : 0, f.win ? 1 : 0, f.limbs.reduce((a, l) => a * 3 + l.st, 0), ...f.limbs.flatMap(l => l.st > 1 ? [0, 0, 0] : q3([l.p.x - f.pos.x, l.p.y - f.pos.y, l.p.z - f.pos.z]))]),
       q: F.length ? G.props.slice(0, 18).map(p => [p.uid, p.kind ? KINDS.indexOf(p.kind) : -1 - p.limbKey, ...q3([p.pos.x, p.pos.y, p.pos.z]), ...q3([p.q.x, p.q.y, p.q.z, p.q.w])]) : [] };
-    const z = G.st.ball || G.st.bot; if (z) s.h = [z.visible ? 1 : 0, ...q3([z.position.x, z.position.y, z.position.z]), ...q3([z.quaternion.x, z.quaternion.y, z.quaternion.z, z.quaternion.w])];
+    if (G.st.tile) s.c = G.st.tile.join(''); const z = G.st.ball || G.st.bot; if (z) s.h = [z.visible ? 1 : 0, ...q3([z.position.x, z.position.y, z.position.z]), ...q3([z.quaternion.x, z.quaternion.y, z.quaternion.z, z.quaternion.w])];
     // 한 번에 보낼 수 있는 크기(4KB) 안에서 최근 효과를 새것부터 담는다. 겹쳐 보내서 몇 번 놓쳐도 이어진다
     let room4 = 3850 - size(meta) - size(s) - 120; const E = []; for (let i = ev.length - 1; i >= 0; i--) { const x = ev[i]; if (now - x.t > (x.a[1] === 'M' ? 1200 : 420)) { if (x.a[1] !== 'M') continue; continue; } const n = size(x.a) + 1; if (n > room4) { if (x.a[1] === 'M') continue; break; } room4 -= n; E.unshift(x.a); } s.e = E; put({ m: meta, s });
   }
@@ -127,6 +127,7 @@ const Net = (() => {
       live.add(id); if (p.dead) continue; if (p.pos.distanceTo(v) > 5) p.pos.copy(v); else p.pos.lerp(v, k); q.set(h(a[5]), h(a[6]), h(a[7]), h(a[8])); if (q.lengthSq() > .1) p.q.slerp(q.normalize(), k);
     }
     for (const [id, p] of map) if (!live.has(id)) { if (!p.dead) p.remove(); map.delete(id); } G.props = G.props.filter(p => !p.dead);
+    const tl = G.st.tile; if (tl && typeof s.c === 'string' && s.c.length === tl.length) for (let i = 0; i < tl.length; i++) tl[i] = clamp(num(s.c[i], 2) | 0, 0, 2);
     const z = G.st.ball || G.st.bot; if (z && Array.isArray(s.h)) { z.visible = !!s.h[0]; v.set(h(s.h[1]), h(s.h[2]), h(s.h[3])); if (z.position.distanceTo(v) > 4) z.position.copy(v); else z.position.lerp(v, k); q.set(h(s.h[4]), h(s.h[5]), h(s.h[6]), h(s.h[7])); if (q.lengthSq() > .1) z.quaternion.slerp(q.normalize(), k); }
   };
   function snapOff(f, l) { l.st = 2; const p = l.prop = new Prop(G, null, l.m, l); G.props.push(p); G.world.remove(l.j2, l.end); }

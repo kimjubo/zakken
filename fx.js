@@ -22,6 +22,7 @@ const SFX = (() => {
     snap() { noise(.05, 1, 3200, .8); tone(900, .07, .5, 'square', 130); noise(.2, .5, 1700, 1, 'bandpass', ac.currentTime + .05); }, crumple() { for (let i = 0; i < 5; i++) noise(.05, .5, rnd(1800, 4200), 1, 'bandpass', ac.currentTime + i * .035); },
     jump() { tone(260, .13, .2, 'triangle', 520); }, land(v) { tone(110, .1, v, 'sine', 50); noise(.05, v * .5, 500, 1); }, grab() { tone(600, .06, .22, 'triangle', 900); }, ui() { tone(720, .05, .16, 'triangle', 940); }, no() { tone(170, .14, .25, 'square', 120); },
     charge(u) { tone(180 + 420 * u, .13, .13 + .1 * u, 'sawtooth', 230 + 520 * u); }, full() { tone(880, .35, .3, 'triangle', 1760); tone(1320, .4, .18, 'sine', 2640); },
+    key(n) { const f = 440 * Math.pow(2, (n - 69) / 12); tone(f, .7, .34, 'triangle'); tone(f * 2, .4, .1, 'sine'); },
     bell() { for (const f of [880, 1320, 1760]) tone(f, .8, .16); }, ko() { tone(90, .9, .9, 'sine', 32); noise(.6, .6, 500, .6); for (const f of [440, 587, 740]) tone(f, 1.2, .14, 'triangle'); },
   };
   for (const k of ['hit', 'block', 'snap']) S[k] = loud(S[k]);
@@ -52,7 +53,7 @@ const SFX = (() => {
     };
     run(); timer = setInterval(run, 180);
   }
-  const VOL = { lobby: .85, playground: .62, living: .62, school: .85, win: .8 };
+  const VOL = { lobby: .85, playground: .62, living: .62, school: .85, snack: .7, piano: .5, win: .8 };
   let now = null; function music(go) {
     now = go; clearInterval(timer); if (!ac) return; if (mus) { mus.disconnect(); mus = ac.createGain(); mus.gain.value = VOL[go] || .6; mus.connect(out); } if (!go) return; if (go === 'lobby') return lobby();
     const tr = TRACKS[go]({ ac, tone, noise, hz }, mus); let k = 0; next = ac.currentTime + .1; const run = () => { if (next < ac.currentTime - .3) next = ac.currentTime + .05; while (next < ac.currentTime + .9) { tr.step(k++, next); next += tr.st; } }; run(); timer = setInterval(run, 150);

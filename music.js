@@ -67,6 +67,36 @@ const TRACKS = (() => {
       if (bar % 8 === 0 && i === 0) for (const [m, v] of [[1, .22], [2.4, .12], [3.9, .07]]) K.tone(293.7 * m, 3, v, 'sine', 293.7 * m, t, hall); // 종
     } };
   };
+  // 과자 판: 144BPM 가단조. 마림바 물결과 라틴 베이스, 뒤로 갈수록 급해지는 북
+  const NC = [[45,57,60,64],[41,57,60,65],[38,57,62,65],[40,56,59,64],[45,57,60,64],[43,55,59,62],[41,57,60,65],[40,56,59,64]];
+  const NM = [[[0,76,3],[3,74,3],[6,72,2],[8,69,6]],[[0,72,3],[3,74,3],[6,76,2],[8,77,6]],[[0,81,3],[3,77,3],[6,74,2],[8,77,4],[12,74,4]],[[0,76,4],[4,80,4],[8,83,8]],[[0,84,3],[3,83,3],[6,81,2],[8,76,6]],[[0,79,3],[3,78,3],[6,79,2],[8,83,4],[12,79,4]],[[0,81,3],[3,77,3],[6,72,2],[8,77,2],[10,81,2],[12,84,4]],[[0,83,4],[4,80,4],[8,76,4],[12,80,4]]];
+  const snack = (K, out) => {
+    const st = 60 / 144 / 4, room = K.hall(.8, .28, out), lead = K.filt('lowpass', 2600, .9, out), bs = K.filt('lowpass', 900, 1, out); lead.connect(room);
+    const mar = (n, t, v) => { K.tone(K.hz(n), .26, v, 'sine', K.hz(n), t, room); K.tone(K.hz(n), .22, v, 'sine', K.hz(n), t, out); K.tone(K.hz(n) * 3.9, .05, v * .4, 'sine', K.hz(n) * 3.9, t, out); };
+    return { st, step(k, t) {
+      const i = k % 16, bar = Math.floor(k / 16) % 32, c = NC[bar % 8], hot = bar > 15;
+      mar(c[1 + [0, 1, 2, 1, 0, 2, 1, 2][i % 8]] + (i % 16 > 7 ? 12 : 0), t, i % 3 ? .13 : .24);
+      if ([0, 6, 8, 14].includes(i)) K.o(c[0] + (i === 6 || i === 14 ? 7 : 0) - (c[0] > 43 ? 12 : 0), t, st * 1.8, .42, bs, { type: 'sawtooth' });
+      if ([0, 3, 6, 10, 12].includes(i)) K.noise(.035, .32, 2500, 6, 'bandpass', t, room); K.noise(.03, i % 4 === 2 ? .17 : .08, 8000, .9, 'highpass', t, out);
+      if (i % 8 === 0 || hot && i % 4 === 0) K.tone(130, .14, .7, 'sine', 46, t, out); if (i % 8 === 4) K.noise(.1, .36, 1900, .8, 'bandpass', t, out);
+      if ([7, 11, 14, 15].includes(i)) K.tone(i > 11 ? 330 : 250, .1, .22, 'sine', i > 11 ? 250 : 190, t, room); if (hot && bar % 4 === 3 && i > 7) K.tone(300 - i * 10, .08, .3, 'sine', 120, t, out);
+      if (bar > 3) for (const [, n, l] of at16(NM[bar % 8], i)) { K.o(n, t, l * st * .85, .09, lead, { det: -6, a: .012, vib: l > 3 ? 18 : 0 }); K.o(n - 12, t, l * st * .85, .07, lead, { type: 'square', a: .012 }); if (hot) K.o(n + (n % 12 === 9 ? 3 : 4), t, l * st * .8, .04, lead, { a: .012 }); }
+    } };
+  };
+  // 피아노: 172BPM 다장조 부기우기, 12마디 블루스
+  const BR = [0,0,0,0,5,5,0,0,7,5,0,7], BL = [0,4,7,9,10,9,7,4], BLICK = [[[0,75],[1,76],[4,79],[6,81],[8,84],[12,82],[14,79]],[[0,84],[2,82],[4,79],[6,78],[8,77],[10,75],[12,72]],[[2,79],[4,82],[6,84],[10,87],[12,88],[14,84]],[[0,72],[2,75],[3,76],[6,79],[8,81],[10,82],[12,84]]];
+  const piano = (K, out) => {
+    const st = 60 / 172 / 4, room = K.hall(1, .22, out), cut = K.filt('lowpass', 4200, .6, out); cut.connect(room);
+    const key = (n, t, v, len = .4) => { const f = K.hz(n); K.tone(f, len, v, 'triangle', f, t, cut); K.tone(f * 2.003, len * .6, v * .4, 'sine', f * 2.003, t, cut); K.tone(f * 1.003, len * .8, v * .28, 'sawtooth', f * 1.003, t, cut); };
+    return { st, step(k, t) {
+      const i = k % 16, bar = Math.floor(k / 16) % 24, r = BR[bar % 12], root = 36 + r, solo = bar > 11; if (i % 4 === 2) t += st * .55; // 통통 튀는 박자
+      if (i % 2 === 0) { key(root + BL[i / 2], t, .4, .3); key(root + 12 + BL[i / 2], t, .2, .25); }
+      if (solo || bar % 4 === 3) { for (const [p, n] of BLICK[(bar + (r ? 1 : 0)) % 4]) if (p === i) { key(n + (r === 5 ? 5 : r === 7 ? -5 : 0), t, .32, .35); key(n - 12 + (r === 5 ? 5 : r === 7 ? -5 : 0), t, .1, .3); } }
+      if (!solo && [0, 6, 10].includes(i) || solo && i === 6) for (const n of [4, 7, 10]) key(60 + (r > 5 ? r - 12 : r) + n, t, .15, .22);
+      if (i % 8 === 0) K.tone(120, .13, .6, 'sine', 46, t, out); if (i % 8 === 4) { K.noise(.1, .3, 2000, .7, 'bandpass', t, out); K.noise(.05, .2, 1300, 1.4, 'bandpass', t, room); } if (i % 4 === 0 || i % 4 === 2) K.noise(.04, i % 8 === 4 ? .16 : .1, 7600, .9, 'highpass', t, out);
+      if (bar % 12 === 0 && i === 0) K.noise(1, .26, 5200, .5, 'highpass', t, out);
+    } };
+  };
   // 승리: 132BPM 라장조. 두 마디 팡파르 뒤에 손뼉과 작은북이 붙는 금관 행진곡, 16마디 반복
   const FAN = [[[0,69,2],[2,69,1],[3,69,1],[4,74,4],[8,78,2],[10,76,2],[12,78,4]],[[0,81,8],[8,76,2],[10,78,2],[12,81,4]]];
   const WC = [[50,54,57],[43,47,50],[45,49,52],[50,54,57],[47,50,54],[43,47,50],[45,49,52],[50,54,57],[43,47,50],[45,49,52],[42,45,49],[47,50,54],[43,47,50],[45,49,52],[50,54,57],[50,54,57]];
@@ -87,5 +117,5 @@ const TRACKS = (() => {
     } };
   };
   const mk = f => (tools, out) => f(kit(tools), out);
-  return { playground: mk(playground), living: mk(living), school: mk(school), win: mk(win) };
+  return { playground: mk(playground), living: mk(living), school: mk(school), snack: mk(snack), piano: mk(piano), win: mk(win) };
 })();

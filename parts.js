@@ -30,7 +30,7 @@ const LIMBS = [
   { id: 'spring', name: '굵은 스프링', g: 60, src: 'est', len: 1.35, th: 1.5, hp: 95, hard: .8,  mat: 'metal', sharp: .8, stretch: 1.4, loose: .4, desc: '때릴 때 1.4배로 늘어난다. 점프도 높다.' },
   { id: 'binder', name: '왕집게',     g: 45, src: 'est', len: 1.15, th: 1.5, hp: 110,  hard: 1.2, sharp: 1.46, mat: 'metal', desc: '가장 짧고 옆으로 넓다. 붙으면 무섭게 물어뜯는다.' },
   { id: 'aa',     name: 'AA 건전지 2개', g: 46, src: 'ref', len: 1.45, th: 1.1, sharp: 1.08, hp: 118, hard: 1.2, mat: 'metal', desc: '중간 크기의 묵직한 한 방.' },
-  { id: 'bolt',   name: '대형 볼트',  g: 180, src: 'est', len: 1.7, th: 1.6, hp: 175, hard: 1.5, mat: 'metal', desc: 'M16×100. 길고 굵은 쇳덩이. 느리지만 맞으면 날아간다.' },
+  { id: 'bolt',   name: '대형 볼트',  g: 180, src: 'est', len: 1.7, th: 1.6, hp: 175, hard: 1.5, quick: 1.1, mat: 'metal', desc: 'M16×100. 길고 굵은 쇳덩이. 느리지만 맞으면 날아간다.' },
 ];
 const BY = {}; [...BODIES, ...LIMBS].forEach(p => BY[p.id] = p);
 const weigh = b => BY[b.body].g + 2 * BY[b.arm].g + 2 * BY[b.leg].g + TAPE_G;
@@ -51,7 +51,7 @@ const LIMB_DMG = damageBy(LIMBS), BODY_DMG = damageBy(BODIES), LIMB_AVG = 1.4, B
 function statsOf(b) {
   const W = weigh(b), k = W / LIMIT, a = BY[b.arm], l = BY[b.leg];
   const pow = p => (.8 + 1.08 * Math.pow(p.g / 180, .42)) * (p.sharp || 1);
-  const slow = p => .66 + .95 * Math.pow(p.g / 180, .5);
+  const slow = p => (.66 + .95 * Math.pow(p.g / 180, .5)) / (p.quick || 1);
   return {
     W, speed: lerp(7.8, 3.5, Math.pow(k, .75)), accel: lerp(16, 6.5, k),
     // 몸이 무거우면 낮게, 다리가 단단하면 높게 뛴다 (스프링은 덤)
