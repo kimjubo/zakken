@@ -50,7 +50,7 @@ Shift + 스페이스|Shift + Space|Shift + スペース
 무작위 조립|Random build|おまかせ
 난이도|Level|難易度
 언어|Language|言語
-리더보드|Leaderboard|ランキング
+순위표|Leaderboard|ランキング
 싸우기|Fight|たたかう
 닫기|Close|閉じる
 마지막 라운드에 체력이 가장 많이 남은 10명만 이름이 남습니다.|Only the 10 players with the most health left in the final round stay on the board.|最終ラウンドの残り体力が多い10人だけが名前を残せます。
@@ -99,7 +99,7 @@ Shift + 스페이스|Shift + Space|Shift + スペース
 이름은 게임을 하는 모두에게 보입니다.|Names are visible to everyone who plays.|名前はプレイする全員に見えます。
 기록은 이 기기에 저장됩니다.|Records are saved on this device.|記録はこの端末に保存されます。
 이름 (8자까지)|Name (max 8)|名前 (8文字まで)
-리더보드에 남길 이름, 8자까지|Name for the leaderboard, up to 8 characters|ランキングに残す名前、8文字まで
+순위표에 남길 이름, 8자까지|Name for the leaderboard, up to 8 characters|ランキングに残す名前、8文字まで
 이름 남기기|Save name|名前を残す
 저장 중|Saving|保存中
 다시 시도|Try again|もう一度
@@ -124,26 +124,24 @@ Esc를 누르면 바로 이어서 싸웁니다.|Press Esc to jump back in.|Esc�
 준비됐습니다. 친구가 싸우기를 누르면 바로 시작합니다.|You're ready. The match starts when your friend presses Fight.|準備できました。友だちが「たたかう」を押すと始まります。
 친구 방에 들어왔습니다. 조립을 마치고 준비완료를 누르세요.|You joined your friend's room. Finish your build and press Ready.|友だちの部屋に入りました。組み立てたら準備完了を押してください。
 나가기|Leave|退出
-친구가 준비를 마쳤습니다. 싸우기를 누르세요!|Your friend is ready. Press Fight!|友だちの準備ができました。「たたかう」を押そう!
-친구가 들어와 조립하는 중입니다.|Your friend is here, building a fighter.|友だちが入って組み立てています。
 초대 끝내기|End invite|招待を終える
 초대 링크|Invite link|招待リンク
 링크 복사|Copy link|リンクをコピー
-링크를 친구에게 보내세요. 로그인은 필요 없습니다.|Send the link to a friend. No login needed.|リンクを友だちに送ってください。ログインは不要です。
+링크를 친구에게 보내세요. 셋까지 들어올 수 있고, 로그인은 필요 없습니다.|Send the link to up to three friends. No login needed.|リンクを友だちに送ってください。3人まで入れます。ログインは不要です。
 친구가 열고 참가하기를 누를 때까지 이 화면을 켜 두세요.|Keep this screen open until your friend opens it and presses Join.|友だちが開いて「参加」を押すまで、この画面を開いておいてください。
 초대 취소|Cancel invite|招待をやめる
-친구 초대|Invite a friend|友だちを招待
+친구 초대|Invite|友だち招待
+복사됨!|Copied!|コピーしました!
+친구가 둘 이상이면 1:1은 고를 수 없습니다.|1 vs 1 is off with two or more friends.|友だちが2人以上のときは1対1を選べません。
 친구 대전은 깃헙 페이지에서 열립니다.|Friend matches open on the GitHub page.|友だち対戦はGitHubページで開きます。
 친구가 대전에 초대했습니다!|A friend invited you to a match!|友だちから対戦の招待です!
 참가하기|Join|参加
-링크를 보내 친구와 붙어 보세요.|Send a link and fight a friend.|リンクを送って友だちと対戦しよう。
-초대 링크를 복사했습니다.|Invite link copied.|招待リンクをコピーしました。
 링크를 길게 누르거나 Ctrl+C로 복사해 주세요.|Long-press the link or use Ctrl+C to copy it.|リンクを長押しするか、Ctrl+Cでコピーしてください。
 친구가 들어왔습니다!|Your friend joined!|友だちが入りました!
 친구가 조립대로 돌아갔습니다.|Your friend went back to the workbench.|友だちが組み立て台に戻りました。
 초대한 친구의 방을 찾을 수 없습니다. 친구가 초대 화면을 켜 두었는지 확인해 주세요.|Can't find your friend's room. Check that they still have the invite screen open.|友だちの部屋が見つかりません。招待画面が開いているか確認してください。
 연결 서버에 닿지 못했습니다. 인터넷을 확인하고 다시 해 주세요.|Can't reach the connection server. Check your internet and try again.|接続サーバーに届きませんでした。インターネットを確認してやり直してください。
-이미 다른 친구가 참가한 방입니다.|Someone else already joined this room.|すでに別の人が参加している部屋です。
+방이 꽉 찼습니다. 모두 넷까지 들어갈 수 있습니다.|This room is full. Up to four can play.|部屋が満員です。全部で4人まで入れます。
 연결 도구를 불러오지 못했습니다. 인터넷을 확인해 주세요.|Could not load the connection tool. Check your internet.|接続ツールを読み込めませんでした。インターネットを確認してください。
 친구가 방에서 나갔습니다.|Your friend left the room.|友だちが部屋を出ました。
 친구가 초대를 끝냈습니다.|Your friend ended the invite.|友だちが招待を終えました。
@@ -258,6 +256,8 @@ const LANG_RULES = [
   [/^(\dP) (.+) 다리 부러짐!$/, '$r1 $2: leg broken!', '$r1 $2 脚が折れた!'],
   [/^(.+) (\d+)g 획득$/, 'Got: $1, $r2g', '$1 $r2g ゲット'],
   [/^부러진 (.+)$/, 'Broken $1', '折れた$1'],
+  [/^친구 (\d)$/, 'Friend $r1', '友だち$r1'],
+  [/^친구 (\d)\/3명 참가, (\d)명 준비 완료$/, 'Friends joined: $r1/3, ready: $r2', '友だち$r1/3人参加、$r2人準備完了'],
   [/^(\d+)번 방 참가$/, 'Join room $r1', '部屋$r1に参加'],
   [/^(.+누르세요\.) 장소: (.+)$/, '$1 Stage: $2', '$1 ステージ: $2'],
   [/^올리지 못했습니다 \((.+)\)\. 다시 시도$/, 'Upload failed ($1). Try again', 'アップロード失敗 ($1)。もう一度'],

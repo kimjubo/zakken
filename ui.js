@@ -9,7 +9,7 @@ let matchId = 0, myPause = false, otherPause = false, tip = null;
 let slot = 0, kind = 'body', G, screen = 'load', wins = [0, 0, 0, 0], rn = 1, timers = [], thumbs = {}, hud = [];
 // 라운드 연출용 타이머. 일시정지하면 같이 멈춘다
 const later = (f, ms) => timers.push({ f, t: ms / 1000 }), stopTimers = () => { timers = []; }, runTimers = d => { for (const x of [...timers]) if ((x.t -= d) <= 0 && timers.includes(x)) { timers.splice(timers.indexOf(x), 1); x.f(); } };
-const guest = () => Net.role === 'guest', hostNet = () => Net.present(), builds = () => cfg.builds.map((b, i) => i === 1 && hostNet() && Net.build ? Net.build : b);
+const guest = () => Net.role === 'guest', hostNet = () => Net.present(), builds = () => cfg.builds.map((b, i) => { const s = Net.seat(i); return s ? s.build : b; }), pal = (i, many) => '친구' + (many ? ' ' + (i + 1) : '');
 const count = () => cfg.mode === '1' ? 2 : 4, josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c % 28 ? a : b); };
 
 function shots() { // 부품과 스테이지 미리보기를 한 장씩 그려 둔다
@@ -22,9 +22,9 @@ function applyGfx() { let q = 1; try { q = clamp(+(localStorage.getItem('junk-q'
 const seg = (id, opts, get, set) => { $(id).innerHTML = opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(get()) === v}">${t}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; SFX.init(); SFX.ui(); set(b.dataset.v); draw(); }; };
 function draw() {
   save(); if (guest()) slot = 0; const n = count(), B = builds()[slot], s = statsOf(B);
-  seg('mode', [['1', '둘이서 1:1'], ['4', '넷이서 난투'], ['2', '2:2 팀전']], () => cfg.mode, v => { cfg.mode = v; Net.select(cfg.stage); if (slot >= count()) { slot = 0; show(); } });
+  seg('mode', [['1', '둘이서 1:1'], ['4', '넷이서 난투'], ['2', '2:2 팀전']], () => cfg.mode, v => { if (v === '1' && Net.count() > 1) return note('친구가 둘 이상이면 1:1은 고를 수 없습니다.'); cfg.mode = v; Net.select(cfg.stage); if (slot >= count()) { slot = 0; show(); } });
   seg('level', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']], () => cfg.level, v => cfg.level = v); seg('two', [['false', '컴퓨터'], ['true', '같은 키보드로']], () => cfg.two, v => cfg.two = v === 'true'); drawNet(); drawKeys();
-  $('slots').innerHTML = [...Array(n)].map((_, i) => { const c = cfg.mode === '2' ? [0, 0, 1, 1][i] : i; return `<button data-i="${i}" style="--c:${TEAM[i]};--t:${INK[i]}" aria-pressed="${i === slot}">${i ? (i === 1 && hostNet() ? '친구' : i === 1 && cfg.two ? '2P' : 'CPU ' + (i + 1)) : '나'}${cfg.mode === '2' ? ['', ' · 우리 편', ' · 상대', ' · 상대'][i] : ''}<small>${BY[builds()[i].body].name}</small></button>`; }).join('');
+  $('slots').innerHTML = [...Array(n)].map((_, i) => { const c = cfg.mode === '2' ? [0, 0, 1, 1][i] : i; return `<button data-i="${i}" style="--c:${TEAM[i]};--t:${INK[i]}" aria-pressed="${i === slot}">${i ? (Net.seat(i) ? pal(i, Net.count() > 1) : i === 1 && cfg.two ? '2P' : 'CPU ' + (i + 1)) : '나'}${cfg.mode === '2' ? ['', ' · 우리 편', ' · 상대', ' · 상대'][i] : ''}<small>${BY[builds()[i].body].name}</small></button>`; }).join('');
   $('kinds').innerHTML = [['body', '몸통', 1], ['arm', '팔', 2], ['leg', '다리', 2]].map(([k, t, m]) => `<button data-k="${k}" aria-pressed="${k === kind}">${t}<b>${BY[B[k]].name}</b></button>`).join('');
   const L = kind === 'body' ? BODIES : LIMBS, m = kind === 'body' ? 1 : 2;
   $('grid').innerHTML = L.map(p => { const w = weigh({ ...B, [kind]: p.id }), over = w - LIMIT; return `<button data-p="${p.id}" aria-pressed="${B[kind] === p.id}" aria-disabled="${over > 0}"><img alt="" src="${thumbs[p.id]}"><b>${p.name}</b><i>${over > 0 ? `${over}g 초과` : `${p.g}g${m > 1 ? ' ×2' : ''}`}</i></button>`; }).join('');
@@ -35,7 +35,7 @@ function draw() {
 }
 // 콤보 리스트를 열면 대기 화면 무대가 시범 무대가 된다. dk 는 보고 있는 콤보 (D 는 회피)
 let dk = '';
-const show = () => dk ? G.demo(cfg.builds[0], cfg.builds[1], dk) : G.bench(builds()[slot], slot), locked = () => slot === 1 && hostNet();
+const show = () => dk ? G.demo(cfg.builds[0], cfg.builds[1], dk) : G.bench(builds()[slot], slot), locked = () => !!Net.seat(slot);
 // 누른 부품 옆에 뜨는 말풍선
 function drawTip() {
   const old = $('tip'); if (old) old.remove(); if (!tip || tip.kind !== kind) return; const b = $('grid').querySelector(`[data-p="${tip.id}"]`); if (!b) return; const p = BY[tip.id], d = document.createElement('div'); d.id = 'tip'; d.setAttribute('role', 'status'); const h = document.createElement('b'); h.textContent = p.name; d.append(h, tip.text || p.desc); if (!tip.text) { const s = document.createElement('span'); s.textContent = `한계량 ${p.hp}${p.src === 'est' ? ' · 무게는 추정' : ''}`; d.append(s); } else d.className = 'no';
@@ -83,7 +83,7 @@ function menu() { stopTimers(); closeBoard(); closeDemo(); Net.close(); $('end')
 function msg(t, s = '', c = '#fff') { $('mt').textContent = t; $('ms').textContent = s; $('mt').style.color = c; $('msg').classList.remove('pop'); void $('msg').offsetWidth; $('msg').classList.add('pop'); }
 function enter(stage) { closeBoard(); closeDemo(); SFX.init(); SFX.music(stage); hideTip(); window.focus(); screen = 'fight'; myPause = otherPause = false; $('menu').hidden = $('end').hidden = true; $('end').className = ''; $('hud').hidden = false; if (document.activeElement) document.activeElement.blur(); }
 function startMatch() {
-  if (Net.role === 'host') { if (!hostNet() || !Net.ready) { menu(); return note('친구가 준비완료를 누르면 시작할 수 있습니다.'); } matchId = Math.floor(Date.now() / 1000) % 1e8; } wins = [0, 0, 0, 0]; rn = 1; enter(cfg.stage); round();
+  if (Net.role === 'host') { Net.regroup(); if (!hostNet() || !Net.ready) { menu(); return note('친구가 준비완료를 누르면 시작할 수 있습니다.'); } matchId = Math.floor(Date.now() / 1000) % 1e8; } wins = [0, 0, 0, 0]; rn = 1; enter(cfg.stage); round();
 }
 $('go').onclick = () => { if (guest()) { SFX.init(); SFX.ui(); return Net.setReady(!Net.ready, cfg.builds[0]); } startMatch(); };
 // 라운드 문구. 친구 화면에도 같은 신호를 보내고, 문장은 각자 자기 기준으로 만든다
@@ -93,21 +93,21 @@ function say(k, a, b) {
 }
 function guestRound(c, r, w) { stopTimers(); if (r === 1 || screen !== 'fight') enter(c.stage); else { $('end').hidden = true; $('hud').hidden = false; } rn = r; wins = w; $('msg').style.opacity = 1; G.paused = false; G.round(c); buildHud(); layout(); }
 function round() {
-  stopTimers(); $("msg").style.opacity = 1; $("end").hidden = true; G.paused = false; const net = hostNet(), c = { n: count(), teams: cfg.mode === '2', stage: cfg.stage, level: cfg.level, two: net || cfg.two && !touch(), net: net ? 1 : 0, me: 0, builds: builds().map(b => ({ ...b })) }; G.round(c); if (net) Net.round(c, rn, wins, matchId); buildHud(); layout();
+  stopTimers(); $("msg").style.opacity = 1; $("end").hidden = true; G.paused = false; const net = hostNet(), c = { n: count(), teams: cfg.mode === '2', stage: cfg.stage, level: cfg.level, two: !net && cfg.two && !touch(), net: net ? 1 : 0, hum: net ? Net.hum() : undefined, me: 0, builds: builds().map(b => ({ ...b })) }; G.round(c); if (net) Net.round(c, rn, wins, matchId); buildHud(); layout();
   say('R', rn); SFX.bell(); later(() => { say('F'); G.live = true; SFX.bell(); }, 1500); later(() => say('C'), 2200);
 }
 function buildHud() {
   const F = G.fighters, teams = G.cfg.teams; $('L').innerHTML = $('R').innerHTML = ''; hud = F.map((f, i) => { const d = document.createElement('div'); d.className = 'f'; d.style.cssText = `--c:${TEAM[i]};--t:${INK[i]}`; d.innerHTML = `<div class="nm"><em>${label(i)}</em><s>${f.name} ${f.s.W}g</s><span class="win">${'★'.repeat(wins[f.team])}</span></div><div class="hp"><i></i><i></i></div><div class="lm"><i>팔</i><i>팔</i><i>발</i><i>발</i></div>`; $(teams ? (i < 2 ? 'L' : 'R') : i % 2 ? 'R' : 'L').append(d); return { d, hp: d.querySelectorAll('.hp i'), lm: d.querySelectorAll('.lm i'), k: '' }; });
 }
-const label = i => { const c = G.cfg, m = c.me || 0; return i === m ? '나' : i < 2 && c.net ? '친구' : i === 1 && c.two ? '2P' : 'CPU' + (c.n > 2 ? ' ' + (i + 1) : ''); };
+const label = i => { const c = G.cfg, m = c.me || 0; return i === m ? '나' : c.net && c.hum.includes(i) ? pal(i, c.hum.length > 2) : i === 1 && c.two ? '2P' : 'CPU' + (c.n > 2 ? ' ' + (i + 1) : ''); };
 let tt = -1, ct;
 function drawHud() { if (G.mode !== 'fight') return; const t = Math.max(0, Math.ceil(G.time)); if (t !== tt) { tt = t; $('time').textContent = t; $('time').style.color = t <= 10 ? '#ff7a5c' : '#fff'; } G.fighters.forEach((f, i) => { const h = hud[i]; if (!h) return; h.hp[0].style.setProperty('--v', f.ghost / f.max); h.hp[1].style.setProperty('--v', Math.max(0, f.hp) / f.max); const k = f.limbs.map(l => l.st).join('') + f.alive; if (k !== h.k) { h.k = k; h.lm.forEach((e, j) => e.className = ['', 'b', 'x'][f.limbs[j].st]); h.d.classList.toggle('dead', !f.alive); } }); }
-const who = team => G.cfg.teams ? (team ? '상대 팀' : '우리 팀') : label(team);
+const who = team => G.cfg.teams ? (team !== (G.cfg.me || 0) >> 1 ? '상대 팀' : '우리 팀') : label(team);
 const toast = t => { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, 1500); }, combo = n => { const e = $('combo'); e.textContent = n + '연타!'; e.hidden = false; clearTimeout(ct); ct = setTimeout(() => e.hidden = true, 900); };
 function setupGame() {
-  G.on.toast = (t, f) => { const net = G.cfg && G.cfg.net; if (net && (!f || f.pad === 1)) Net.push('t', t); if (!net || !f || f.pad === 0) toast(t); };
+  G.on.toast = (t, f) => { const net = G.cfg && G.cfg.net; if (net && (!f || f.pad)) Net.push('t', t, f ? f.pad : -1); if (!net || !f || f.pad === 0) toast(t); };
   G.on.demo = n => { if (dk) [...$('dk').children].forEach((e, i) => e.classList.toggle('on', dk === 'D' ? n > 0 : i < n)); };
-  G.on.combo = f => { if (!f.human || G.mode !== 'fight') return; if (G.cfg.net && f.pad === 1) Net.push('c', f.combo); else combo(f.combo); };
+  G.on.combo = f => { if (!f.human || G.mode !== 'fight') return; if (G.cfg.net && f.pad) Net.push('c', f.combo, f.pad); else combo(f.combo); };
   G.on.end = (team, why) => {
     stopTimers(); if (team >= 0) wins[team]++; say('E', ['K.O.', '장외!', '시간 종료'].indexOf(why), team); later(() => G.slow = 1, 1500); const done = team >= 0 && wins[team] >= 2 || rn >= 7;
     later(() => { if (!done) { rn++; return round(); } say('C'); const w = wins.indexOf(Math.max(...wins)); if (hostNet()) Net.end(w); showWin(w); }, 3300);
@@ -159,7 +159,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lb').hidden) { 
 async function scoreForm(r) {
   const e = $('es'), p = document.createElement('b'); e.hidden = false; p.textContent = `남은 체력 ${r.s}%`; e.append(p); const a = await board(); if (!p.isConnected) return; if (lbOff) { if (ON_SITE) p.textContent = `남은 체력 ${r.s}%. 순위 저장소에 연결하지 못했습니다`; else toSite(p); return; }
   const rank = a.filter(x => order(x, r) <= 0).length + 1; p.textContent = `남은 체력 ${r.s}%` + (rank <= 10 ? `, ${rank}위!` : `. 10위는 ${a[9].s}%`); if (rank > 10) return;
-  const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button'); i.placeholder = '이름 (8자까지)'; i.setAttribute('aria-label', '리더보드에 남길 이름, 8자까지'); i.autocomplete = 'off'; i.enterKeyHint = 'done'; try { lbName = lbName || localStorage.getItem('zakken-name') || ''; } catch (x) {} i.value = cut8(lbName);
+  const f = document.createElement('form'), i = document.createElement('input'), b = document.createElement('button'); i.placeholder = '이름 (8자까지)'; i.setAttribute('aria-label', '순위표에 남길 이름, 8자까지'); i.autocomplete = 'off'; i.enterKeyHint = 'done'; try { lbName = lbName || localStorage.getItem('zakken-name') || ''; } catch (x) {} i.value = cut8(lbName);
   const fit = () => { if ([...i.value].length > 8) i.value = [...i.value].slice(0, 8).join(''); }; i.addEventListener('input', x => { if (!x.isComposing) fit(); }); i.addEventListener('compositionend', fit); b.textContent = '이름 남기기'; f.append(i, b); e.append(f);
   f.onsubmit = async x => {
     x.preventDefault(); const n = cut8(i.value); if (!n) return i.focus(); if (b.disabled) return; lbName = r.n = n; try { localStorage.setItem('zakken-name', n); } catch (y) {} b.disabled = true; b.textContent = '저장 중'; let k = '', why = ''; try { k = await record(r); } catch (y) { why = y.message; }
@@ -184,22 +184,30 @@ function pause() { if (screen !== 'fight' || G.mode !== 'fight' || myPause) retu
 $('menuBtn').onclick = pause;
 const note = t => { const e = $('note'); e.textContent = t; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => e.hidden = true, 4500); };
 function drawNet() {
-  const e = $('net'), r = Net.role, B = (t, f, c = '') => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.onclick = () => { SFX.init(); SFX.ui(); f(); }; return b; }, P = t => { const p = document.createElement('p'); p.textContent = t; return p; }; e.innerHTML = ''; $('menu').className = (r === 'guest' ? 'guest' : r ? 'host' : '') + (dk ? ' demo' : '');
+  drawInvite(); const e = $('net'), r = Net.role, B = (t, f, c = '') => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.onclick = () => { SFX.init(); SFX.ui(); f(); }; return b; }, P = t => { const p = document.createElement('p'); p.textContent = t; return p; }; e.innerHTML = ''; $('menu').className = (r === 'guest' ? 'guest' : r ? 'host' : '') + (dk ? ' demo' : '');
   const go = $('go'); go.disabled = r === 'host' && !(hostNet() && Net.ready); go.textContent = r === 'guest' ? (Net.ready ? '준비 취소' : '준비완료') : r === 'host' ? (hostNet() ? (Net.ready ? '싸우기' : '친구가 조립하는 중') : '친구를 기다리는 중') : '싸우기';
   if (r === 'guest') { e.append(P(!Net.linked ? '친구에게 연결하는 중입니다.' : Net.ready ? '준비됐습니다. 친구가 싸우기를 누르면 바로 시작합니다.' : '친구 방에 들어왔습니다. 조립을 마치고 준비완료를 누르세요.' + (Net.sel ? ` 장소: ${STAGES[Net.sel].name}` : '')), B('나가기', () => Net.leave())); return; }
   if (r === 'host') {
-    if (hostNet()) { e.append(P(Net.ready ? '친구가 준비를 마쳤습니다. 싸우기를 누르세요!' : '친구가 들어와 조립하는 중입니다.'), B('초대 끝내기', () => Net.leave())); return; }
-    const i = document.createElement('input'); i.readOnly = true; i.value = Net.link; i.setAttribute('aria-label', '초대 링크'); i.onfocus = () => i.select(); const d = document.createElement('div'); d.append(i, B('링크 복사', () => copy(i), 'hot')); const o = document.createElement('ol'); for (const t of ['링크를 친구에게 보내세요. 로그인은 필요 없습니다.', '친구가 열고 참가하기를 누를 때까지 이 화면을 켜 두세요.']) { const l = document.createElement('li'); l.textContent = t; o.append(l); } e.append(d, o, B('초대 취소', () => Net.leave())); return;
+    const n = Net.count(); if (n) e.append(P(`친구 ${n}/3명 참가, ${Net.readyCount()}명 준비 완료`)); if (n > 2) { e.append(B('초대 끝내기', () => Net.leave())); return; }
+    const i = document.createElement('input'); i.readOnly = true; i.value = Net.link; i.setAttribute('aria-label', '초대 링크'); i.onfocus = () => i.select(); const d = document.createElement('div'); d.append(i, B(copied ? '복사됨!' : '링크 복사', copy, copied ? 'hot ok' : 'hot')); e.append(d); if (!n) { const o = document.createElement('ol'); for (const t of ['링크를 친구에게 보내세요. 셋까지 들어올 수 있고, 로그인은 필요 없습니다.', '친구가 열고 참가하기를 누를 때까지 이 화면을 켜 두세요.']) { const l = document.createElement('li'); l.textContent = t; o.append(l); } e.append(o); } e.append(B(n ? '초대 끝내기' : '초대 취소', () => Net.leave())); return;
   }
-  if (!ON_SITE) { const a = document.createElement('a'); a.href = SITE + '#host=' + Object.values(cfg.builds[0]).join('.'); a.target = '_blank'; a.rel = 'noopener'; a.className = 'hot'; a.textContent = '친구 초대'; e.append(P('친구 대전은 깃헙 페이지에서 열립니다.'), a); return; }
+  if (!ON_SITE) return e.append(P('친구 대전은 깃헙 페이지에서 열립니다.'));
   if (Net.invites.length) { e.append(P('친구가 대전에 초대했습니다!')); Net.invites.slice(0, 3).forEach((id, n) => e.append(B(Net.invites.length > 1 ? `${n + 1}번 방 참가` : '참가하기', () => { hideTip(); slot = 0; Net.join(id, cfg.builds[0]); show(); draw(); }, 'hot'))); }
-  const b = B('친구 초대', () => { Net.invite(); draw(); const i = e.querySelector('input'); if (i) copy(i, true); }, Net.invites.length ? '' : 'hot'); if (!Net.invites.length) e.append(P('링크를 보내 친구와 붙어 보세요.')); e.append(b);
 }
 // 아티팩트에서 친구 초대를 누르고 넘어온 경우: 조립을 이어받고 바로 방을 연다
 function fromArtifact() { const m = /^#host=([a-z]+)\.([a-z]+)\.([a-z]+)$/.exec(location.hash); if (!m || !ON_SITE) return; history.replaceState(null, '', location.pathname); const b = Net.okBuild({ body: m[1], arm: m[2], leg: m[3] }); if (b) cfg.builds[0] = b; show(); Net.invite(); }
-function copy(i, quiet) { const ok = () => note('초대 링크를 복사했습니다.'), no = () => { i.focus(); i.select(); let d = false; try { d = document.execCommand('copy'); } catch (e) {} d ? ok() : quiet || note('링크를 길게 누르거나 Ctrl+C로 복사해 주세요.'); }; try { navigator.clipboard.writeText(Net.link).then(ok, no); } catch (e) { no(); } }
+let copied = 0;
+function copy() {
+  const ok = () => { clearTimeout(copied); copied = setTimeout(() => { copied = 0; if (screen === 'menu') drawNet(); }, 1800); drawNet(); note('복사됨!'); }, no = () => { const i = $('net').querySelector('input'); let d = false; if (i) { i.focus(); i.select(); try { d = document.execCommand('copy'); } catch (e) {} } d ? ok() : note('링크를 길게 누르거나 Ctrl+C로 복사해 주세요.'); };
+  try { navigator.clipboard.writeText(Net.link).then(ok, no); } catch (e) { no(); }
+}
+// 왼쪽 화면 하단의 친구 초대 단추. 방이 열려 있으면 링크를 다시 복사한다. Claude 링크에서는 깃헙 페이지로 넘어간다
+function drawInvite() { const b = $('ivBtn'); if (!ON_SITE) { b.href = SITE + '#host=' + Object.values(cfg.builds[0]).join('.'); return; } b.textContent = copied ? '복사됨!' : '친구 초대'; b.disabled = guest() || Net.role === 'host' && Net.count() > 2; }
+if (ON_SITE) $('ivBtn').onclick = () => { SFX.init(); SFX.ui(); hideTip(); if (Net.role !== 'host') { Net.invite(); draw(); } $('body').scrollTop = 0; copy(); };
+else { const a = document.createElement('a'); a.id = 'ivBtn'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '친구 초대'; $('ivBtn').replaceWith(a); }
 const HOOK = {
-  changed() { if (screen === 'menu') { if (slot === 1 && Net.role) show(); draw(); } }, joined() { SFX.bell(); note('친구가 들어왔습니다!'); }, stage: () => cfg.stage, mode: () => cfg.mode, wins: () => [...wins], myPause: () => myPause, paused: () => myPause || otherPause, toast, combo, say, guestRound,
+  changed() { if (screen === 'menu') { if (slot && Net.role && !dk) show(); draw(); } }, joined() { if (Net.count() > 1 && cfg.mode === '1') { cfg.mode = '4'; Net.select(cfg.stage); } if (screen === 'menu') SFX.bell(); note('친구가 들어왔습니다!'); }, stage: () => cfg.stage, mode: () => cfg.mode, wins: () => [...wins], myPause: () => myPause, paused: () => myPause || otherPause, toast, combo, say, guestRound,
+  takeover(i, t) { const c = G.cfg, f = G.mode === 'fight' && G.fighters[i]; c.hum = c.hum.filter(x => x !== i); if (f) { f.human = false; f.ai = new AI(f, c.level); buildHud(); } Net.remask(); Net.push('t', t, -1); toast(t); }, hum(h) { if (!G.cfg) return; G.cfg.hum = h; if (G.mode === 'fight') buildHud(); },
   notice(t, inMatch) { if (inMatch && screen === 'fight') menu(); else if (screen === 'fight' && G.cfg.net) menu(); draw(); note(t); }, friendLeft() { menu(); note('친구가 조립대로 돌아갔습니다.'); }, back() { if (screen === 'fight') menu(); }, guestEnd(t, w) { wins = w; showWin(t); }, pause(v) { if (v !== otherPause) { otherPause = v; applyPause(); } },
 };
 
