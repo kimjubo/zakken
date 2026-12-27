@@ -39,15 +39,15 @@ function randomBuild() {
 }
 // 무게 -> 성능
 const AIR = .8;      // 점프에서 착지까지 걸리는 시간(초). 높이는 부품마다 다르다
-// 데미지는 부품 무게로 정한다. 가장 무거운 부품이 같은 종류 평균의 HEAVY배, 가장 가벼운 쪽은 LIGHT배쯤이고
+// 데미지는 부품 무게로 정한다. 가장 무거운 부품이 같은 종류 평균의 heavy배, 가장 가벼운 쪽은 light배쯤이고
 // 그 사이는 무게 순서대로다. 곡선의 휘는 정도는 전체 평균이 딱 1이 되도록 찾는다
-const HEAVY = 4, LIGHT = .35;
-function damageBy(list) {
-  const top = Math.max(...list.map(p => p.g)), at = (g, p) => LIGHT + (HEAVY - LIGHT) * Math.pow(g / top, p); let a = .1, b = 9;
+const HEAVY = 1.9, BAL = { chop: [.8, 1.12], clip: [.9, 1], spring: [.94, 1], straw: [1.1, 1], aa: [1.1, 1.05], pencil: [1.38, 1.1], binder: [1.58, 1] }; // BAL: 길이 차이를 메우는 [팔, 다리] 보정. 길면 깎고 짧으면 더한다
+function damageBy(list, heavy, light) {
+  const top = Math.max(...list.map(p => p.g)), at = (g, p) => light + (heavy - light) * Math.pow(g / top, p); let a = .1, b = 9;
   for (let i = 0; i < 40; i++) { const p = (a + b) / 2; if (list.reduce((s, x) => s + at(x.g, p), 0) / list.length > 1) a = p; else b = p; }
   return Object.fromEntries(list.map(x => [x.id, at(x.g, a)]));
 }
-const LIMB_DMG = damageBy(LIMBS), BODY_DMG = damageBy(BODIES), LIMB_AVG = 1.4, BODY_AVG = 1.4;
+const LIMB_DMG = damageBy(LIMBS, HEAVY, .75), BODY_DMG = damageBy(BODIES, 1.6, .8), LIMB_AVG = 1.4, BODY_AVG = 1.4;
 function statsOf(b) {
   const W = weigh(b), k = W / LIMIT, a = BY[b.arm], l = BY[b.leg];
   const pow = p => (.8 + 1.08 * Math.pow(p.g / 180, .42)) * (p.sharp || 1);
@@ -57,7 +57,7 @@ function statsOf(b) {
     // 몸이 무거우면 낮게, 다리가 단단하면 높게 뛴다 (스프링은 덤)
     jumpH: clamp((1.35 + 2.55 * (1 - k)) * (.68 + .46 * l.hard) * (b.leg === 'spring' ? 1.22 : 1), 1.25, 4.6),
     armPow: pow(a), legPow: pow(l), armSlow: slow(a) * (1 + .15 * k), legSlow: slow(l) * (1 + .15 * k),
-    armDmg: LIMB_AVG * LIMB_DMG[b.arm], legDmg: LIMB_AVG * LIMB_DMG[b.leg], bodyDmg: BODY_AVG * BODY_DMG[b.body], // pow는 밀치는 힘, Dmg는 깎는 체력
+    armDmg: LIMB_AVG * LIMB_DMG[b.arm] * (BAL[b.arm] || [1])[0], legDmg: LIMB_AVG * LIMB_DMG[b.leg] * (BAL[b.leg] || [1, 1])[1], bodyDmg: BODY_AVG * BODY_DMG[b.body], // pow는 밀치는 힘, Dmg는 깎는 체력
     light: clamp(Math.pow(230 / W, .42), .62, 1.5),  // 1보다 크면 잘 날아감
     hp: BY[b.body].hp,
   };
