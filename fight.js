@@ -348,7 +348,24 @@ class Game {
   setStage(id) {
     if (this.stage) this.scene.remove(this.cache[this.stage.id].g); const S = STAGES[id]; S.id = id; if (!this.cache[id]) { const g = new T.Group(), s = {}; S.build(g, s); fuse(g, new Set(Object.values(s).flat().filter(o => o && o.isObject3D))); if (id !== 'bench') g.traverse(o => { if (o.isMesh) o.updateMatrix(); }); this.cache[id] = { g, s }; } this.scene.add(this.cache[id].g); this.stage = S; this.st = this.cache[id].s; const [c, i, p] = S.sun; this.sun.color.set(c); this.sun.intensity = i * .43; this.sun.position.set(...p).multiplyScalar(1.6); this.hemi.color.set(S.hemi[0]); this.hemi.groundColor.set(S.hemi[1]); this.hemi.intensity = S.hemi[2] * .62; { const c = this.sun.shadow.camera, h = S.half || 17; c.left = c.bottom = -h; c.right = c.top = h; c.updateProjectionMatrix(); } this.scene.fog = new T.Fog(S.fog[0], S.fog[1], S.fog[2]); this.scene.background = new T.Color(S.fog[0]); S.reset && S.reset(this.st);
   }
-  clear() { this.fighters.forEach(f => f.dispose()); this.props.forEach(p => { p.holder = null; p.remove(); }); this.fighters = []; this.props = []; }
+  // 승리 무대: 주변을 어둡게 하고, 이긴 파이터마다 위에서 핀 조명을 비추고, 뒤쪽에 종이가루를 날린다
+  party(on, X = []) {
+    const S = this.stage; if (!S) return; let p = this.pt; if (!on) { if (p && p.g.visible) { p.g.visible = false; this.sun.intensity = S.sun[1] * .43; this.hemi.intensity = S.hemi[2] * .62; } return; }
+    if (!p) {
+      p = this.pt = { g: new T.Group(), L: [], n: 190 }; this.scene.add(p.g);
+      const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'varying float h; varying vec3 n, e; void main(){ h = uv.y; n = normalize(normalMatrix * normal); vec4 q = modelViewMatrix * vec4(position, 1.); e = normalize(-q.xyz); gl_Position = projectionMatrix * q; }', fragmentShader: 'varying float h; varying vec3 n, e; void main(){ float r = pow(abs(dot(normalize(n), normalize(e))), 1.6); gl_FragColor = vec4(vec3(1., .94, .74), r * (.17 + .3 * h * h)); }' });
+      const pool = ctex(128, 128, c => { const l = c.createRadialGradient(64, 64, 6, 64, 64, 62); l.addColorStop(0, 'rgba(255,246,205,.85)'); l.addColorStop(.72, 'rgba(255,236,170,.5)'); l.addColorStop(.9, 'rgba(255,230,160,.12)'); l.addColorStop(1, 'rgba(255,230,160,0)'); c.fillStyle = l; c.fillRect(0, 0, 128, 128); });
+      for (let i = 0; i < 2; i++) { const l = new T.SpotLight("#fff3cf", 2.6, 30, .2, .45, 0), cone = new T.Mesh(new T.CylinderGeometry(.35, 2, 1, 40, 1, true), mat), d = new T.Mesh(new T.PlaneGeometry(4.6, 4.6), new T.MeshBasicMaterial({ map: pool, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: .28 })); d.rotation.x = -Math.PI / 2; d.renderOrder = 1; cone.renderOrder = 3; p.g.add(l, l.target, cone, d); p.L.push({ l, cone, d }); }
+      p.m = new T.InstancedMesh(new T.PlaneGeometry(.17, .25), new T.MeshBasicMaterial({ side: T.DoubleSide }), p.n); p.m.frustumCulled = false; p.g.add(p.m); const C = ['#ff4b2b', '#ffd23c', '#1f6fe5', '#2fc27e', '#ff6fa3', '#ffffff', '#8f6bff'].map(x => new T.Color(x)); p.b = [...Array(p.n)].map((_, i) => { p.m.setColorAt(i, C[i % 7]); return { x: rnd(-11, 11), y: rnd(0, 10), z: rnd(-8, 1.4), v: rnd(.8, 1.7), a: rnd(6.28), s: rnd(1.5, 4.2), w: rnd(.3, 1.1), k: rnd(.7, 1.5) }; });
+    }
+    p.g.visible = true; this.sun.intensity = S.sun[1] * .43 * .42; this.hemi.intensity = S.hemi[2] * .62 * .5; p.g.position.set(this.vc.x, 0, this.vc.z);
+    p.L.forEach((o, i) => { const x = X[i], u = x !== undefined; o.cone.visible = o.d.visible = u; const at = u ? x - this.vc.x : 0, side = X.length > 1 ? (i ? 1 : -1) : -.6, from = V(at + side * 2.4, 13, 4.6), to = V(at, 0, 0); o.l.intensity = u ? 2.6 : 0; o.l.position.copy(from); o.l.target.position.copy(to).setY(1.2); o.d.position.set(at, .05, 0); const q = to.clone().sub(from), n = q.length(); o.cone.scale.set(1, n, 1); o.cone.position.copy(from).addScaledVector(q, .5); o.cone.quaternion.setFromUnitVectors(UP, q.normalize().negate()); });
+  }
+  flutter(dt) {
+    const p = this.pt; if (!p || !p.g.visible) return; const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), at = V(), sc = V(), n = p.m.count = this.q > 2 ? 90 : p.n, k = this.calm ? .35 : 1;
+    for (let i = 0; i < n; i++) { const b = p.b[i]; b.a += dt * b.s * k; b.y -= dt * b.v * k * (1 + .45 * Math.sin(b.a)); if (b.y < 0) { b.y = 10; b.x = rnd(-11, 11); } at.set(b.x + Math.sin(b.a * .8) * b.w, b.y, b.z + Math.cos(b.a * .6) * .3); q.setFromEuler(e.set(b.a, b.a * .37 + i, Math.sin(b.a) * .7)); m.compose(at, q, sc.setScalar(b.k)); p.m.setMatrixAt(i, m); } p.m.instanceMatrix.needsUpdate = true;
+  }
+  clear() { this.party(false); this.fighters.forEach(f => f.dispose()); this.props.forEach(p => { p.holder = null; p.remove(); }); this.fighters = []; this.props = []; }
   bench(build, slot) { const keep = this.mode === 'bench' && this.fighters[0]; const y = keep ? keep.yaw : .35; this.clear(); if (this.mode !== 'bench') this.setStage('bench'); this.mode = 'bench'; this.live = false; const f = new Fighter(this, build, slot, slot, V(), y); f.pos.y += keep ? .5 : 1.6; f.grounded = false; this.fighters = [f]; this.benchT = 1.2; this.slow = 1; }
   // 콤보 시범: 조립대 위에서 진짜 물리로 상대를 때려 보인다. 입력도 사람과 똑같이 버튼으로 넣는다
   demo(build, foe, key) {
@@ -366,7 +383,7 @@ class Game {
   // 승리 화면: 이긴 쪽만 무대 가운데에 새것처럼 세워 방방 뛰게 한다
   victory(list) {
     this.clear(); this.mode = 'win'; this.live = this.over = false; this.slow = 1; this.stop = this.shake = 0; this.camYaw = 0; this.fx.sprites.forEach(x => x.visible = false); const p = this.stage.plates[0], n = list.length; this.vc = V(p.x, 0, this.stage.fall ? p.z + 1.5 : 2.6); if (this.st.ball) this.st.ball.visible = false; if (this.st.bot) this.st.bot.position.set(-6, 0, 5.4);
-    this.fighters = list.map((w, i) => { const f = new Fighter(this, w.build, w.slot, 0, V(this.vc.x + (i - (n - 1) / 2) * 3, 0, this.vc.z), 0); f.win = true; f.hop = i; f.ringOff = 1; return f; }); this.snap = true;
+    this.fighters = list.map((w, i) => { const f = new Fighter(this, w.build, w.slot, 0, V(this.vc.x + (i - (n - 1) / 2) * 3, 0, this.vc.z), 0); f.win = true; f.hop = i; f.ringOff = 1; return f; }); this.party(true, this.fighters.map(f => f.pos.x)); this.snap = true;
   }
   cheer(f, dt) { // 콩콩 뛰다가 네 번째는 크게 한 바퀴
     f.vel.x += (this.vc.x + (f.slot0 = f.slot0 === undefined ? f.pos.x - this.vc.x : f.slot0) - f.pos.x) * dt * 20; f.vel.z += (this.vc.z - f.pos.z) * dt * 20; const big = f.hop % 4 === 3; f.yaw = !f.grounded && f.twirl ? f.yaw + dt * 6.6 : f.yaw + angDiff(Math.sin(f.t * 3) * .35, f.yaw) * Math.min(1, dt * 12);
@@ -393,7 +410,7 @@ class Game {
     if (this.live) { this.time -= dt; if ((this.spawnT -= dt) < 0) { this.spawnT = 7; if (this.props.length < (this.stage.items || 7) + 2) this.spawn(9, !this.props.some(p => p.big)); } if (this.time <= 0) { const sc = {}; this.fighters.forEach(f => sc[f.team] = (sc[f.team] || 0) + Math.max(0, f.hp) / f.max); const best = Object.entries(sc).sort((a, b) => b[1] - a[1]); this.finish(best[0][1] - best[1][1] < .001 ? -1 : +best[0][0], '시간 종료'); } }
   }
   update(real) {
-    if (this.stage && !this.paused) { if (this.cfg && this.cfg.guest && this.mode === 'fight') { this.stop = 0; Net.puppet(real); } else if (this.stop > 0) this.stop -= real; else { this.acc = Math.min(.3, (this.acc || 0) + real * this.slow); while (this.acc >= 1 / 120) { this.step(1 / 120); this.acc -= 1 / 120; if (this.stop > 0) break; } } const d = this.stop > 0 ? 0 : real * this.slow; this.fighters.forEach(f => { if (f.state !== 'out') f.pose(d); f.ghost += (Math.max(0, f.hp) - f.ghost) * Math.min(1, real * 3); }); this.props.forEach(p => p.draw()); this.fx.update(d, this.floor); }
+    if (this.stage && !this.paused) { if (this.cfg && this.cfg.guest && this.mode === 'fight') { this.stop = 0; Net.puppet(real); } else if (this.stop > 0) this.stop -= real; else { this.acc = Math.min(.3, (this.acc || 0) + real * this.slow); while (this.acc >= 1 / 120) { this.step(1 / 120); this.acc -= 1 / 120; if (this.stop > 0) break; } } const d = this.stop > 0 ? 0 : real * this.slow; this.fighters.forEach(f => { if (f.state !== 'out') f.pose(d); f.ghost += (Math.max(0, f.hp) - f.ghost) * Math.min(1, real * 3); }); this.props.forEach(p => p.draw()); this.fx.update(d, this.floor); if (this.mode === 'win') this.flutter(d); }
     this.camera(real); if (this.frame++ % (this.q > 1 ? 3 : 2) === 0) this.r.shadowMap.needsUpdate = true; this.r.render(this.scene, this.cam);
   }
   camera(dt) {
